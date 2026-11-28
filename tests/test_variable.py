@@ -50,6 +50,11 @@ def test_render_attribute_int_not_subscriptable(assert_render_error):
     )
 
 
+def test_render_missing_attribute(assert_render):
+    template = "{{ foo.bar }}"
+    assert_render(template=template, context={"foo": None}, expected="")
+
+
 def test_render_variable_hyphen(assert_parse_error):
     template = "{{ foo-1 }}"
     django_message = snapshot("Could not parse the remainder: '-1' from 'foo-1'")
