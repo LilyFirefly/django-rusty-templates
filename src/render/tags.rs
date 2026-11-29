@@ -909,6 +909,8 @@ impl For {
     ) -> RenderResult<'t> {
         let mut list: Vec<_> = match iterable.try_iter() {
             Ok(iterator) => iterator.collect(),
+            // Django treats `None` as an empty sequence.
+            Err(_) if iterable.is_none() => Vec::new(),
             Err(error) => {
                 let error = error.annotate(py, self.iterable.at, "here", template);
                 return Err(error.into());
