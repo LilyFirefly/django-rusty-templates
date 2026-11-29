@@ -563,11 +563,10 @@ mod proptests {
         fn no_tag_starts_inside_a_text_token_outside_verbatim(template in arb_template()) {
             let mut in_verbatim = false;
             for token in lex(&template) {
-                if token.token_type != TokenType::Text {
+                if token.token_type == TokenType::Tag {
                     let content = token.content(template.as_str().into()).trim();
-                    in_verbatim = token.token_type == TokenType::Tag
-                        && (content == "verbatim" || content.starts_with("verbatim "));
-                } else if !in_verbatim {
+                    in_verbatim = content == "verbatim" || content.starts_with("verbatim ");
+                } else if !in_verbatim && token.token_type == TokenType::Text {
                     let (start, len) = token.at;
                     for at in start..start + len {
                         prop_assert_eq!(tag_at(&template, at), None);
