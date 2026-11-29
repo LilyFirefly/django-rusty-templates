@@ -1050,9 +1050,8 @@ impl ResolveFilter for SlugifyFilter {
                     false => Content::String(ContentString::HtmlUnsafe(slug)),
                 }
             }
-            // Int and Float requires no slugify, we only need to turn it into a string.
-            Content::Int(content) => content.to_string().into_content(),
-            Content::Float(content) => content.to_string().into_content(),
+            Content::Int(content) => slugify(content.to_string().into()).into_content(),
+            Content::Float(content) => slugify(content.to_string().into()).into_content(),
             Content::String(content) => content.map_content(slugify),
             Content::Bool(true) => "true".as_content(),
             Content::Bool(false) => "false".as_content(),
@@ -1592,7 +1591,7 @@ mod tests {
                 .py_render(py, Some(context.into_any()), None)
                 .unwrap();
 
-            assert_eq!(result, "1.3");
+            assert_eq!(result, "13");
         });
     }
 
