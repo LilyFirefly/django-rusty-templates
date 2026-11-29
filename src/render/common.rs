@@ -1,12 +1,13 @@
 use std::borrow::Cow;
 
 use miette::NamedSource;
+use pyo3::exceptions::{PyAttributeError, PyIndexError, PyKeyError, PyTypeError, PyValueError};
 use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::PyString;
 
-use dtl_lexer::types::{PartsIterator, TemplateString};
+use dtl_lexer::types::{At, PartsIterator, TemplateString};
 
 use super::types::{
     AsBorrowedContent, Content, ContentString, Context, IntoOwnedContent, PyContent,
@@ -57,6 +58,83 @@ fn resolve_callable(variable: Bound<'_, PyAny>) -> PyResult<Option<Bound<'_, PyA
     Ok(Some(variable.call0()?))
 }
 
+/// See <https://github.com/django/django/blob/stable/5.2.x/django/template/base.py#L888-L919>
+fn lookup<'py>(variable: &Bound<'py, PyAny>, part: &str) -> PyResult<Option<Bound<'py, PyAny>>> {
+    let py = variable.py();
+    let attribute_error = |err: &PyErr| {
+        err.is_instance_of::<PyTypeError>(py) || err.is_instance_of::<PyAttributeError>(py)
+    };
+    let item_error = |err: &PyErr| {
+        attribute_error(err)
+            || err.is_instance_of::<PyKeyError>(py)
+            || err.is_instance_of::<PyValueError>(py)
+            || err.is_instance_of::<PyIndexError>(py)
+    };
+    match variable.get_item(part) {
+        Err(err) if item_error(&err) => {}
+        result => return result.map(Some),
+    }
+    match variable.getattr(part) {
+        Err(err) if attribute_error(&err) && !variable.dir()?.contains(part)? => {}
+        result => return result.map(Some),
+    }
+    let Ok(index) = part.parse::<usize>() else {
+        return Ok(None);
+    };
+    match variable.get_item(index) {
+        Err(err) if item_error(&err) => Ok(None),
+        result => result.map(Some),
+    }
+}
+
+fn resolve_lookups<'t, 'py>(
+    py: Python<'py>,
+    at: At,
+    template: TemplateString<'t>,
+    template_name: &'t FileName,
+    context: &Context,
+    failures: ResolveFailures,
+) -> ResolveResult<'t, 'py> {
+    let missing = || Ok(ResolveContent::Missing(template.content(at)));
+    let mut parts = PartsIterator::new(template, at);
+    let (first, mut object_at) = parts.next().expect("Variable names cannot be empty");
+    let Some(variable) = context.get(first) else {
+        return missing();
+    };
+    let Some(mut variable) = resolve_callable(variable.bind(py).clone())? else {
+        return missing();
+    };
+
+    for (part, key_at) in parts {
+        let Some(found) = lookup(&variable, part)? else {
+            return match failures {
+                ResolveFailures::Raise => Err(RenderError::VariableDoesNotExist(Box::new(
+                    InnerVariableDoesNotExist {
+                        key: part.to_string(),
+                        object: variable.str()?.to_string(),
+                        key_at: key_at.into(),
+                        object_at: Some(object_at.into()),
+                        src: NamedSource::new(template_name.template_name(), template.to_string()),
+                    },
+                ))
+                .into()),
+                ResolveFailures::StringIfInvalid | ResolveFailures::IgnoreVariableDoesNotExist => {
+                    missing()
+                }
+            };
+        };
+        let Some(found) = resolve_callable(found)? else {
+            return missing();
+        };
+        variable = found;
+        object_at.1 += key_at.1 + 1;
+    }
+    Ok(ResolveContent::Content(Content::Py(PyContent {
+        content: variable,
+        at,
+    })))
+}
+
 impl Resolve for Variable {
     fn resolve<'t, 'py>(
         &self,
@@ -68,67 +146,19 @@ impl Resolve for Variable {
         string_if_invalid: StringIfInvalid<'t>,
     ) -> ResolveResult<'t, 'py> {
         match self {
+            // See <https://github.com/django/django/blob/stable/5.2.x/django/template/base.py#L941-L953>
             Self::Variable(at) => {
-                let mut parts = PartsIterator::new(template, *at);
-                let (first, mut object_at) = parts.next().expect("Variable names cannot be empty");
-                let Some(variable) = context.get(first) else {
-                    return Ok(ResolveContent::Missing(template.content(*at)));
-                };
-                let Some(mut variable) = resolve_callable(variable.bind(py).clone())
-                    .map_err(|err| err.annotate(py, *at, "here", template))?
-                else {
-                    return Ok(ResolveContent::Missing(template.content(*at)));
-                };
-
-                for (part, key_at) in parts {
-                    variable = match variable.get_item(part) {
-                        Ok(variable) => variable,
-                        Err(_) => match variable.getattr(part) {
-                            Ok(variable) => variable,
-                            Err(_) => {
-                                let item = part
-                                    .parse::<usize>()
-                                    .ok()
-                                    .and_then(|int| variable.get_item(int).ok());
-                                let Some(item) = item else {
-                                    return match failures {
-                                        ResolveFailures::Raise => {
-                                            Err(RenderError::VariableDoesNotExist(Box::new(
-                                                InnerVariableDoesNotExist {
-                                                    key: part.to_string(),
-                                                    object: variable.str()?.to_string(),
-                                                    key_at: key_at.into(),
-                                                    object_at: Some(object_at.into()),
-                                                    src: NamedSource::new(
-                                                        template_name.template_name(),
-                                                        template.to_string(),
-                                                    ),
-                                                },
-                                            ))
-                                            .into())
-                                        }
-                                        ResolveFailures::StringIfInvalid
-                                        | ResolveFailures::IgnoreVariableDoesNotExist => {
-                                            Ok(ResolveContent::Missing(template.content(*at)))
-                                        }
-                                    };
-                                };
-                                item
-                            }
-                        },
-                    };
-                    variable = match resolve_callable(variable)
-                        .map_err(|err| err.annotate(py, *at, "here", template))?
-                    {
-                        Some(variable) => variable,
-                        None => return Ok(ResolveContent::Missing(template.content(*at))),
-                    };
-                    object_at.1 += key_at.1 + 1;
+                match resolve_lookups(py, *at, template, template_name, context, failures) {
+                    Err(PyRenderError::PyErr(err)) => {
+                        let silent = intern!(py, "silent_variable_failure");
+                        if has_truthy_attr(err.value(py).as_any(), silent)? {
+                            Ok(ResolveContent::Missing(template.content(*at)))
+                        } else {
+                            Err(err.annotate(py, *at, "here", template).into())
+                        }
+                    }
+                    result => result,
                 }
-                Ok(ResolveContent::Content(Content::Py(PyContent {
-                    content: variable,
-                    at: *at,
-                })))
             }
             Self::ForVariable(for_variable) => for_variable.resolve(
                 py,

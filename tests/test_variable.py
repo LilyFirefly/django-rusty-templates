@@ -1,3 +1,4 @@
+import pytest
 from django.template.base import VariableDoesNotExist
 from inline_snapshot import snapshot
 
@@ -259,3 +260,86 @@ def test_render_variable_after_unclosed_tag(assert_render):
 def test_render_overlapping_delimiters(assert_render):
     template = "{%} {#} {{}"
     assert_render(template=template, context={}, expected="{%} {#} {{}")
+
+
+class SilentError(Exception):
+    silent_variable_failure = True
+
+
+class Lookups:
+    def __getitem__(self, key):
+        if key == "silent_key":
+            raise SilentError
+        if key in ("noisy_key", 0):
+            raise RuntimeError("noisy item")
+        raise KeyError(key)
+
+    @property
+    def attribute_error(self):
+        raise AttributeError("noisy property")
+
+    def silent_method(self):
+        raise SilentError
+
+
+@pytest.mark.parametrize(
+    "template", ["{{ foo.silent_key }}", "{{ foo.silent_method }}"]
+)
+def test_render_silent_variable_failure(assert_render, template):
+    assert_render(template=template, context={"foo": Lookups()}, expected="")
+
+
+@pytest.mark.parametrize(
+    "template,exception,django_message,rusty_message",
+    [
+        (
+            "{{ foo.noisy_key }}",
+            RuntimeError,
+            snapshot("noisy item"),
+            snapshot("""\
+  × noisy item
+   ╭────
+ 1 │ {{ foo.noisy_key }}
+   ·    ──────┬──────
+   ·          ╰── here
+   ╰────
+"""),
+        ),
+        (
+            "{{ foo.0 }}",
+            RuntimeError,
+            snapshot("noisy item"),
+            snapshot("""\
+  × noisy item
+   ╭────
+ 1 │ {{ foo.0 }}
+   ·    ──┬──
+   ·      ╰── here
+   ╰────
+"""),
+        ),
+        (
+            "{{ foo.attribute_error }}",
+            AttributeError,
+            snapshot("noisy property"),
+            snapshot("""\
+  × noisy property
+   ╭────
+ 1 │ {{ foo.attribute_error }}
+   ·    ─────────┬─────────
+   ·             ╰── here
+   ╰────
+"""),
+        ),
+    ],
+)
+def test_render_lookup_exception_propagates(
+    assert_render_error, template, exception, django_message, rusty_message
+):
+    assert_render_error(
+        template=template,
+        context={"foo": Lookups()},
+        exception=exception,
+        django_message=django_message,
+        rusty_message=rusty_message,
+    )
