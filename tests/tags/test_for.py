@@ -278,7 +278,8 @@ def test_render_for_loop_parentloop(template_engine):
     assert strip_whitespace_lines(template_obj.render({"xs": xs, "ys": ys})) == expected
 
 
-def test_render_for_loop_empty(assert_render):
+@pytest.mark.parametrize("athlete_list", [[], None])
+def test_render_for_loop_empty(assert_render, athlete_list):
     template = dedent("""
     <ul>
     {% for athlete in athlete_list %}
@@ -295,7 +296,9 @@ def test_render_for_loop_empty(assert_render):
 
     </ul>
     """)
-    assert_render(template=template, context={"athlete_list": []}, expected=expected)
+    assert_render(
+        template=template, context={"athlete_list": athlete_list}, expected=expected
+    )
 
 
 def test_render_for_loop_empty_missing_variable(assert_render):
