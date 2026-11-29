@@ -454,7 +454,7 @@ impl Render for Node {
             Self::Text(text) => {
                 text.render(py, template, template_name, context, string_if_invalid)
             }
-            Self::TranslatedText(_text) => todo!(),
+            Self::TranslatedText(text) => Ok(gettext(py, template.content(text.at))?.into()),
             Self::Int(n) => Ok(n.to_string().into()),
             Self::Float(f) => Ok(f.to_string().into()),
             Self::Tag(tag) => tag.render(py, template, template_name, context, string_if_invalid),

@@ -3,6 +3,11 @@ from django.utils.translation import override
 from .utils import render
 
 
+def test_translate_variable(assert_render):
+    with override("de"):
+        assert_render(template='{{ _("Welcome") }}', context={}, expected="Willkommen")
+
+
 def test_translate_default():
     expected = "Welcome\n\nGoodbye\n\n"
 

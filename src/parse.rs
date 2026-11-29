@@ -1650,6 +1650,10 @@ impl<'t, 'py> Parser<'t, 'py> {
             VariableKind::Variable => TagElement::Variable(self.parse_variable(at)?),
             VariableKind::Int(n) => TagElement::Int(n),
             VariableKind::Float(f) => TagElement::Float(f),
+            VariableKind::Text => TagElement::Text(Text::new(text_content_at(at))),
+            VariableKind::TranslatedText => {
+                TagElement::TranslatedText(Text::new(translated_text_content_at(at)))
+            }
         };
         for filter_token in filter_lexer {
             let filter_token = filter_token?;

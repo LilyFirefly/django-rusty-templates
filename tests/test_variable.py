@@ -30,6 +30,40 @@ def test_render_negative_float(assert_render):
     assert_render(template=template, context={"-1.2": 2}, expected="-1.2")
 
 
+@pytest.mark.parametrize(
+    "template,context,expected",
+    [
+        pytest.param('{{ "<a>" }}', {}, "<a>", id="safe"),
+        pytest.param("{{ '<a|b>'|upper }}", {}, "&lt;A|B&gt;", id="pipe-in-quotes"),
+        pytest.param('{{ "it\'s" | upper }}', {}, "IT&#x27;S", id="spaced-pipe"),
+        pytest.param("{{ ''|default:'empty' }}", {}, "empty", id="empty"),
+        pytest.param(
+            '{{ "https://"|add:domain|add:path }}',
+            {"domain": "example.com", "path": "/foo"},
+            "https://example.com/foo",
+            id="filter-chain",
+        ),
+    ],
+)
+def test_render_string_literal(assert_render, template, context, expected):
+    assert_render(template=template, context=context, expected=expected)
+
+
+def test_render_string_literal_incomplete(assert_parse_error):
+    assert_parse_error(
+        template='{{ "foo|upper }}',
+        django_message=snapshot('Could not parse some characters: |"foo||upper'),
+        rusty_message=snapshot("""\
+  × Expected a complete string literal
+   ╭────
+ 1 │ {{ "foo|upper }}
+   ·    ─────┬────
+   ·         ╰── here
+   ╰────
+"""),
+    )
+
+
 def test_render_attribute_int(assert_render):
     template = "{{ foo.1 }}"
     assert_render(template=template, context={"foo": {1: 3}}, expected="3")
