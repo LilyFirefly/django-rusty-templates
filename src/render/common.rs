@@ -111,7 +111,7 @@ fn resolve_lookups<'t, 'py>(
                 ResolveFailures::Raise => Err(RenderError::VariableDoesNotExist(Box::new(
                     InnerVariableDoesNotExist {
                         key: part.to_string(),
-                        object: variable.str()?.to_string(),
+                        object: variable.to_string(),
                         key_at: key_at.into(),
                         object_at: Some(object_at.into()),
                         src: NamedSource::new(template_name.template_name(), template.to_string()),
@@ -151,7 +151,7 @@ impl Resolve for Variable {
                 match resolve_lookups(py, *at, template, template_name, context, failures) {
                     Err(PyRenderError::PyErr(err)) => {
                         let silent = intern!(py, "silent_variable_failure");
-                        if has_truthy_attr(err.value(py).as_any(), silent)? {
+                        if has_truthy_attr(err.value(py).as_any(), silent).unwrap_or(false) {
                             Ok(ResolveContent::Missing(template.content(*at)))
                         } else {
                             Err(err.annotate(py, *at, "here", template).into())
