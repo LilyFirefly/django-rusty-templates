@@ -1097,6 +1097,9 @@ impl ResolveFilter for TitleFilter {
                         }
                         prev_letter_was_lowercased = should_lowercase;
                     } else {
+                        // Only an apostrophe directly after the letter counts.
+                        prev_letter_was_lowercased &=
+                            ch == '\'' && prev.is_some_and(char::is_alphabetic);
                         result.push(ch);
                     }
                     prev = Some(ch);
