@@ -972,6 +972,7 @@ macro_rules! until {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Node {
     Text(Text),
+    StringLiteral(Text),
     TranslatedText(Text),
     Int(BigInt),
     Float(f64),
@@ -983,7 +984,7 @@ pub enum Node {
 impl From<TagElement> for Node {
     fn from(tag_element: TagElement) -> Self {
         match tag_element {
-            TagElement::Text(text) => Self::Text(text),
+            TagElement::Text(text) => Self::StringLiteral(text),
             TagElement::TranslatedText(text) => Self::TranslatedText(text),
             TagElement::Variable(variable) => Self::Variable(variable),
             TagElement::Filter(filter) => Self::Filter(filter),

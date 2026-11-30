@@ -11,6 +11,7 @@ from .utils import render
         pytest.param("{{ _('Welcome')|upper }}", "WILLKOMMEN", id="filtered"),
         pytest.param("{% firstof _('Welcome') %}", "Willkommen", id="tag"),
         pytest.param('{{ _("<") }}', "<", id="safe"),
+        pytest.param(r'{{ _("\"fred\"") }}', '"fred"', id="escaped-quote"),
     ],
 )
 def test_translate_variable(assert_render, template, expected):
