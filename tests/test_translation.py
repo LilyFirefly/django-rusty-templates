@@ -1,11 +1,21 @@
+import pytest
 from django.utils.translation import override
 
 from .utils import render
 
 
-def test_translate_variable(assert_render):
+@pytest.mark.parametrize(
+    "template,expected",
+    [
+        pytest.param('{{ _("Welcome") }}', "Willkommen", id="translated"),
+        pytest.param("{{ _('Welcome')|upper }}", "WILLKOMMEN", id="filtered"),
+        pytest.param("{% firstof _('Welcome') %}", "Willkommen", id="tag"),
+        pytest.param('{{ _("<") }}', "<", id="safe"),
+    ],
+)
+def test_translate_variable(assert_render, template, expected):
     with override("de"):
-        assert_render(template='{{ _("Welcome") }}', context={}, expected="Willkommen")
+        assert_render(template=template, context={}, expected=expected)
 
 
 def test_translate_default():

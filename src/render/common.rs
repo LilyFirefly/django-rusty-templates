@@ -388,7 +388,15 @@ impl Resolve for TagElement {
         string_if_invalid: StringIfInvalid<'t>,
     ) -> ResolveResult<'t, 'py> {
         match self {
-            Self::Text(text) | Self::TranslatedText(text) => text.resolve(
+            Self::Text(text) => text.resolve(
+                py,
+                template,
+                template_name,
+                context,
+                failures,
+                string_if_invalid,
+            ),
+            Self::TranslatedText(text) => TranslatedText::new(text.at).resolve(
                 py,
                 template,
                 template_name,
