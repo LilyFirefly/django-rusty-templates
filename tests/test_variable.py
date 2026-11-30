@@ -300,8 +300,21 @@ def test_render_silent_variable_failure(assert_render, template):
   × noisy item
    ╭────
  1 │ {{ foo.noisy_key }}
-   ·    ──────┬──────
-   ·          ╰── here
+   ·        ────┬────
+   ·            ╰── here
+   ╰────
+"""),
+        ),
+        (
+            "{{ foo.noisy_key.extra }}",
+            RuntimeError,
+            snapshot("noisy item"),
+            snapshot("""\
+  × noisy item
+   ╭────
+ 1 │ {{ foo.noisy_key.extra }}
+   ·        ────┬────
+   ·            ╰── here
    ╰────
 """),
         ),
@@ -313,8 +326,21 @@ def test_render_silent_variable_failure(assert_render, template):
   × noisy item
    ╭────
  1 │ {{ foo.0 }}
-   ·    ──┬──
-   ·      ╰── here
+   ·        ┬
+   ·        ╰── here
+   ╰────
+"""),
+        ),
+        (
+            "{{ foo.0.extra }}",
+            RuntimeError,
+            snapshot("noisy item"),
+            snapshot("""\
+  × noisy item
+   ╭────
+ 1 │ {{ foo.0.extra }}
+   ·        ┬
+   ·        ╰── here
    ╰────
 """),
         ),
@@ -326,8 +352,21 @@ def test_render_silent_variable_failure(assert_render, template):
   × noisy property
    ╭────
  1 │ {{ foo.attribute_error }}
-   ·    ─────────┬─────────
-   ·             ╰── here
+   ·        ───────┬───────
+   ·               ╰── here
+   ╰────
+"""),
+        ),
+        (
+            "{{ foo.attribute_error.extra }}",
+            AttributeError,
+            snapshot("noisy property"),
+            snapshot("""\
+  × noisy property
+   ╭────
+ 1 │ {{ foo.attribute_error.extra }}
+   ·        ───────┬───────
+   ·               ╰── here
    ╰────
 """),
         ),

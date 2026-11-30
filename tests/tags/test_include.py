@@ -964,8 +964,8 @@ def test_include_with_broken_callable_only(assert_render_error):
   × division by zero
    ╭────
  1 │ {% include 'basic.txt' with user=nested.get_user only %}
-   ·                                  ───────┬───────
-   ·                                         ╰── here
+   ·                                         ────┬───
+   ·                                             ╰── here
    ╰────
 """
     assert_render_error(

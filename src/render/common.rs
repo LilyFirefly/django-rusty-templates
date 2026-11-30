@@ -98,17 +98,29 @@ fn resolve_lookups<'t, 'py>(
     failures: ResolveFailures,
 ) -> ResolveResult<'t, 'py> {
     let missing = || Ok(ResolveContent::Missing(template.content(at)));
+    // See <https://github.com/django/django/blob/stable/5.2.x/django/template/base.py#L941-L953>
+    let silence = |result: PyResult<Option<Bound<'py, PyAny>>>, part_at: At| {
+        result.or_else(|err| {
+            let silent = intern!(py, "silent_variable_failure");
+            if has_truthy_attr(err.value(py).as_any(), silent).unwrap_or(false) {
+                Ok(None)
+            } else {
+                Err(err.annotate(py, part_at, "here", template))
+            }
+        })
+    };
     let mut parts = PartsIterator::new(template, at);
     let (first, mut object_at) = parts.next().expect("Variable names cannot be empty");
     let Some(variable) = context.get(first) else {
         return missing();
     };
-    let Some(mut variable) = resolve_callable(variable.bind(py).clone())? else {
+    let Some(mut variable) = silence(resolve_callable(variable.bind(py).clone()), object_at)?
+    else {
         return missing();
     };
 
     for (part, key_at) in parts {
-        let Some(found) = lookup(&variable, part)? else {
+        let Some(found) = silence(lookup(&variable, part), key_at)? else {
             return match failures {
                 ResolveFailures::Raise => Err(RenderError::VariableDoesNotExist(Box::new(
                     InnerVariableDoesNotExist {
@@ -125,7 +137,7 @@ fn resolve_lookups<'t, 'py>(
                 }
             };
         };
-        let Some(found) = resolve_callable(found)? else {
+        let Some(found) = silence(resolve_callable(found), key_at)? else {
             return missing();
         };
         variable = found;
@@ -148,19 +160,8 @@ impl Resolve for Variable {
         string_if_invalid: StringIfInvalid<'t>,
     ) -> ResolveResult<'t, 'py> {
         match self {
-            // See <https://github.com/django/django/blob/stable/5.2.x/django/template/base.py#L941-L953>
             Self::Variable(at) => {
-                match resolve_lookups(py, *at, template, template_name, context, failures) {
-                    Err(PyRenderError::PyErr(err)) => {
-                        let silent = intern!(py, "silent_variable_failure");
-                        if has_truthy_attr(err.value(py).as_any(), silent).unwrap_or(false) {
-                            Ok(ResolveContent::Missing(template.content(*at)))
-                        } else {
-                            Err(err.annotate(py, *at, "here", template).into())
-                        }
-                    }
-                    result => result,
-                }
+                resolve_lookups(py, *at, template, template_name, context, failures)
             }
             Self::ForVariable(for_variable) => for_variable.resolve(
                 py,
