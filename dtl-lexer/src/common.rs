@@ -34,7 +34,7 @@ pub enum LexerError {
     },
 }
 
-pub fn lex_variable(byte: usize, rest: &str) -> (At, usize, &str) {
+pub fn lex_variable(rest: &str, offset: usize) -> (At, &str, usize) {
     let mut in_text = None;
     let mut end = 0;
     for c in rest.chars() {
@@ -55,72 +55,72 @@ pub fn lex_variable(byte: usize, rest: &str) -> (At, usize, &str) {
         }
         end += c.len_utf8();
     }
-    let at = (byte, end);
+    let at = (offset, end);
     let rest = &rest[end..];
-    let byte = byte + end;
-    (at, byte, rest)
+    let offset = offset + end;
+    (at, rest, offset)
 }
 
 pub fn lex_text<'t>(
-    byte: usize,
     rest: &'t str,
+    offset: usize,
     chars: &mut std::str::Chars,
     end: char,
-) -> Result<(At, usize, &'t str), LexerError> {
+) -> Result<(At, &'t str, usize), LexerError> {
     let mut count = 1;
     loop {
         let Some(next) = chars.next() else {
-            let at = (byte, count);
+            let at = (offset, count);
             return Err(LexerError::IncompleteString { at: at.into() });
         };
         count += next.len_utf8();
         if next == '\\' {
             let Some(next) = chars.next() else {
-                let at = (byte, count);
+                let at = (offset, count);
                 return Err(LexerError::IncompleteString { at: at.into() });
             };
             count += next.len_utf8();
         } else if next == end {
-            let at = (byte, count);
+            let at = (offset, count);
             let rest = &rest[count..];
-            let byte = byte + count;
-            return Ok((at, byte, rest));
+            let offset = offset + count;
+            return Ok((at, rest, offset));
         }
     }
 }
 
 pub fn lex_translated<'t>(
-    byte: usize,
     rest: &'t str,
+    offset: usize,
     chars: &mut std::str::Chars,
-) -> Result<(At, usize, &'t str), LexerError> {
-    let start = byte;
-    let byte = byte + START_TRANSLATE_LEN;
+) -> Result<(At, &'t str, usize), LexerError> {
+    let start = offset;
+    let offset = offset + START_TRANSLATE_LEN;
     let rest = &rest[START_TRANSLATE_LEN..];
-    let (_at, byte, rest) = match chars.next() {
+    let (_at, rest, offset) = match chars.next() {
         None => {
             let at = (start, START_TRANSLATE_LEN);
             return Err(LexerError::MissingTranslatedString { at: at.into() });
         }
-        Some('\'') => lex_text(byte, rest, chars, '\'')?,
-        Some('"') => lex_text(byte, rest, chars, '"')?,
+        Some('\'') => lex_text(rest, offset, chars, '\'')?,
+        Some('"') => lex_text(rest, offset, chars, '"')?,
         _ => {
             let at = (start, rest.len() + START_TRANSLATE_LEN);
             return Err(LexerError::MissingTranslatedString { at: at.into() });
         }
     };
     if chars.next() == Some(')') {
-        let byte = byte + END_TRANSLATE_LEN;
+        let offset = offset + END_TRANSLATE_LEN;
         let rest = &rest[END_TRANSLATE_LEN..];
-        let at = (start, byte - start);
-        Ok((at, byte, rest))
+        let at = (start, offset - start);
+        Ok((at, rest, offset))
     } else {
-        let at = (start, byte - start);
+        let at = (start, offset - start);
         Err(LexerError::IncompleteTranslatedString { at: at.into() })
     }
 }
 
-pub fn lex_numeric(byte: usize, rest: &str) -> (At, usize, &str) {
+pub fn lex_numeric(rest: &str, offset: usize) -> (At, &str, usize) {
     let end = rest
         .find(|c: char| !(c.is_ascii_digit() || c == '-' || c == '.' || c == 'e'))
         .unwrap_or(rest.len());
@@ -131,8 +131,8 @@ pub fn lex_numeric(byte: usize, rest: &str) -> (At, usize, &str) {
         None => end,
     };
     // End match django bug
-    let at = (byte, end);
-    (at, byte + end, &rest[end..])
+    let at = (offset, end);
+    (at, &rest[end..], offset + end)
 }
 
 pub fn trim_variable(variable: &str) -> &str {
@@ -142,27 +142,27 @@ pub fn trim_variable(variable: &str) -> &str {
     }
 }
 
-pub fn check_variable_attrs(variable: &str, start: usize) -> Result<(), LexerError> {
-    let mut offset = 0;
+pub fn check_variable_attrs(variable: &str, offset: usize) -> Result<(), LexerError> {
+    let mut segment_start = 0;
     for (i, var) in variable.split('.').enumerate() {
         if i == 0 {
             let mut chars = var.chars();
             chars.next();
             if chars.any(|c| c == '-') {
-                let at = (start + offset, var.len());
+                let at = (offset + segment_start, var.len());
                 return Err(LexerError::InvalidVariableName { at: at.into() });
             }
         } else if var.find('-').is_some() {
-            let at = (start + offset, var.len());
+            let at = (offset + segment_start, var.len());
             return Err(LexerError::InvalidVariableName { at: at.into() });
         }
 
         match var.chars().next() {
             Some(c) if c != '_' => {
-                offset += var.len() + 1;
+                segment_start += var.len() + 1;
             }
             _ => {
-                let at = (start + offset, var.len());
+                let at = (offset + segment_start, var.len());
                 return Err(LexerError::InvalidVariableName { at: at.into() });
             }
         }
@@ -170,12 +170,12 @@ pub fn check_variable_attrs(variable: &str, start: usize) -> Result<(), LexerErr
     Ok(())
 }
 
-pub fn lex_variable_argument(byte: usize, rest: &str) -> Result<(At, usize, &str), LexerError> {
+pub fn lex_variable_argument(rest: &str, offset: usize) -> Result<(At, &str, usize), LexerError> {
     let content = trim_variable(rest);
-    check_variable_attrs(content, byte)?;
+    check_variable_attrs(content, offset)?;
     let end = content.len();
-    let at = (byte, end);
-    Ok((at, byte + end, &rest[end..]))
+    let at = (offset, end);
+    Ok((at, &rest[end..], offset + end))
 }
 
 pub fn text_content_at(at: At) -> At {
@@ -211,18 +211,18 @@ mod tests {
         let template = "'N\u{ec655}'";
         let mut chars = template.chars();
         chars.next();
-        let (at, byte, rest) = lex_text(1, template, &mut chars, '\'').unwrap();
+        let (at, rest, offset) = lex_text(template, 1, &mut chars, '\'').unwrap();
         assert_eq!(at, (1, 7));
-        assert_eq!(byte, 8);
+        assert_eq!(offset, 8);
         assert_eq!(rest, "");
     }
 
     #[test]
     fn test_lex_argument_non_ascii() {
         let template = "ZJ5G4YXZJUH6|default:\"#`´କ¯\"";
-        let (at, byte, rest) = lex_variable(0, template);
+        let (at, rest, offset) = lex_variable(template, 0);
         assert_eq!(at, (0, 32));
-        assert_eq!(byte, 32);
+        assert_eq!(offset, 32);
         assert_eq!(rest, "");
     }
 

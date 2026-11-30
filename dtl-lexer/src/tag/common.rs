@@ -33,21 +33,21 @@ impl TagElementToken {
 
 pub struct TagElementLexer<'t> {
     rest: &'t str,
-    byte: usize,
+    offset: usize,
 }
 
 impl<'t> TagElementLexer<'t> {
     pub fn new(template: TemplateString<'t>, parts: TagParts) -> Self {
         Self {
             rest: template.content(parts.at),
-            byte: parts.at.0,
+            offset: parts.at.0,
         }
     }
 
     fn lex_numeric(&mut self) -> TagElementToken {
-        let (at, byte, rest) = lex_numeric(self.byte, self.rest);
+        let (at, rest, offset) = lex_numeric(self.rest, self.offset);
         self.rest = rest;
-        self.byte = byte;
+        self.offset = offset;
         TagElementToken {
             at,
             kind: TagElementKind::Numeric,
@@ -59,10 +59,10 @@ impl<'t> TagElementLexer<'t> {
         chars: &mut std::str::Chars,
         end: char,
     ) -> Result<TagElementToken, LexerError> {
-        match lex_text(self.byte, self.rest, chars, end) {
-            Ok((at, byte, rest)) => {
+        match lex_text(self.rest, self.offset, chars, end) {
+            Ok((at, rest, offset)) => {
                 self.rest = rest;
-                self.byte = byte;
+                self.offset = offset;
                 Ok(TagElementToken {
                     kind: TagElementKind::Text,
                     at,
@@ -79,10 +79,10 @@ impl<'t> TagElementLexer<'t> {
         &mut self,
         chars: &mut std::str::Chars,
     ) -> Result<TagElementToken, LexerError> {
-        match lex_translated(self.byte, self.rest, chars) {
-            Ok((at, byte, rest)) => {
+        match lex_translated(self.rest, self.offset, chars) {
+            Ok((at, rest, offset)) => {
                 self.rest = rest;
-                self.byte = byte;
+                self.offset = offset;
                 Ok(TagElementToken {
                     kind: TagElementKind::TranslatedText,
                     at,
@@ -96,9 +96,9 @@ impl<'t> TagElementLexer<'t> {
     }
 
     fn lex_variable_or_filter(&mut self) -> TagElementToken {
-        let (at, byte, rest) = lex_variable(self.byte, self.rest);
+        let (at, rest, offset) = lex_variable(self.rest, self.offset);
         self.rest = rest;
-        self.byte = byte;
+        self.offset = offset;
         TagElementToken {
             kind: TagElementKind::Variable,
             at,
@@ -113,13 +113,13 @@ impl<'t> TagElementLexer<'t> {
         match remainder {
             0 => {
                 let rest = trim_start(self.rest);
-                self.byte += self.rest.len() - rest.len();
+                self.offset += self.rest.len() - rest.len();
                 self.rest = rest;
                 token
             }
             n => {
                 self.rest = "";
-                let at = (self.byte, n).into();
+                let at = (self.offset, n).into();
                 Err(LexerError::InvalidRemainder { at })
             }
         }

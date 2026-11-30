@@ -63,19 +63,19 @@ impl<'t> TemplateContent<'t> for Tag {
 /// Both pieces are trimmed to have no leading or trailing whitespace.
 ///
 /// Returns a `TagLexerError` when the tag is empty or has an invalid name.
-pub fn lex_tag(tag: &str, start: usize) -> Result<Tag, TagLexerError> {
+pub fn lex_tag(tag: &str, offset: usize) -> Result<Tag, TagLexerError> {
     let rest = trim_start(tag);
     if rest.is_empty() {
         return Err(TagLexerError::EmptyTag {
             at: (
-                start - START_TAG_LEN,
+                offset - START_TAG_LEN,
                 START_TAG_LEN + tag.len() + END_TAG_LEN,
             )
                 .into(),
         });
     }
 
-    let start = start + tag.len() - rest.len();
+    let start = offset + tag.len() - rest.len();
     let tag = trim_end(rest);
     let Some(tag_len) = tag.find(|c: char| !c.is_xid_continue()) else {
         let at = (start, tag.len());

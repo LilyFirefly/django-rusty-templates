@@ -64,14 +64,14 @@ impl<'t> TemplateContent<'t> for IfConditionToken {
 
 pub struct IfConditionLexer<'t> {
     rest: &'t str,
-    byte: usize,
+    offset: usize,
 }
 
 impl<'t> IfConditionLexer<'t> {
     pub fn new(template: TemplateString<'t>, parts: TagParts) -> Self {
         Self {
             rest: template.content(parts.at),
-            byte: parts.at.0,
+            offset: parts.at.0,
         }
     }
 
@@ -95,9 +95,9 @@ impl<'t> IfConditionLexer<'t> {
     }
 
     fn lex_variable(&mut self) -> IfConditionToken {
-        let (at, byte, rest) = lex_variable(self.byte, self.rest);
+        let (at, rest, offset) = lex_variable(self.rest, self.offset);
         self.rest = rest;
-        self.byte = byte;
+        self.offset = offset;
         IfConditionToken {
             kind: IfConditionKind::Atom(IfConditionAtom::Variable),
             at,
@@ -105,9 +105,9 @@ impl<'t> IfConditionLexer<'t> {
     }
 
     fn lex_numeric(&mut self) -> IfConditionToken {
-        let (at, byte, rest) = lex_numeric(self.byte, self.rest);
+        let (at, rest, offset) = lex_numeric(self.rest, self.offset);
         self.rest = rest;
-        self.byte = byte;
+        self.offset = offset;
         IfConditionToken {
             at,
             kind: IfConditionKind::Atom(IfConditionAtom::Numeric),
@@ -119,10 +119,10 @@ impl<'t> IfConditionLexer<'t> {
         chars: &mut std::str::Chars,
         end: char,
     ) -> Result<IfConditionToken, LexerError> {
-        match lex_text(self.byte, self.rest, chars, end) {
-            Ok((at, byte, rest)) => {
+        match lex_text(self.rest, self.offset, chars, end) {
+            Ok((at, rest, offset)) => {
                 self.rest = rest;
-                self.byte = byte;
+                self.offset = offset;
                 Ok(IfConditionToken {
                     kind: IfConditionKind::Atom(IfConditionAtom::Text),
                     at,
@@ -139,10 +139,10 @@ impl<'t> IfConditionLexer<'t> {
         &mut self,
         chars: &mut std::str::Chars,
     ) -> Result<IfConditionToken, LexerError> {
-        match lex_translated(self.byte, self.rest, chars) {
-            Ok((at, byte, rest)) => {
+        match lex_translated(self.rest, self.offset, chars) {
+            Ok((at, rest, offset)) => {
                 self.rest = rest;
-                self.byte = byte;
+                self.offset = offset;
                 Ok(IfConditionToken {
                     kind: IfConditionKind::Atom(IfConditionAtom::TranslatedText),
                     at,
@@ -159,13 +159,13 @@ impl<'t> IfConditionLexer<'t> {
         match self.rest.next_whitespace() {
             0 => {
                 let rest = trim_start(self.rest);
-                self.byte += self.rest.len() - rest.len();
+                self.offset += self.rest.len() - rest.len();
                 self.rest = rest;
                 Ok(())
             }
             n => {
                 self.rest = "";
-                let at = (self.byte, n).into();
+                let at = (self.offset, n).into();
                 Err(LexerError::InvalidRemainder { at })
             }
         }
@@ -234,11 +234,11 @@ impl Iterator for IfConditionLexer<'_> {
             }
             _ => return Some(self.lex_condition()),
         };
-        let at = (self.byte, index);
+        let at = (self.offset, index);
 
         let rest = &self.rest[index..];
         let next_index = rest.next_non_whitespace();
-        self.byte += index + next_index;
+        self.offset += index + next_index;
         self.rest = &rest[next_index..];
 
         Some(Ok(IfConditionToken { at, kind }))
