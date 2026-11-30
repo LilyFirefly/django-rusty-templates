@@ -21,7 +21,7 @@ pub mod django_rusty_templates {
     use crate::loaders::{
         AppDirsLoader, CachedLoader, FileSystemLoader, Loader, LocMemLoader, Origin,
     };
-    use crate::parse::{Parser, TokenTree};
+    use crate::parse::{Node, Parser};
     use crate::render::types::{Context, PyContext};
     use crate::render::{FileName, Render};
     use crate::utils::PyResultMethods;
@@ -531,7 +531,7 @@ pub mod django_rusty_templates {
     pub struct Template {
         pub filename: FileName,
         pub template: Arc<String>,
-        pub nodes: Vec<TokenTree>,
+        pub nodes: Vec<Node>,
         pub engine: Arc<Engine>,
         origin: Option<Origin>,
     }

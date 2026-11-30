@@ -654,8 +654,8 @@ pub struct For {
     pub iterable: ForIterable,
     pub variables: ForNames,
     pub reversed: bool,
-    pub body: Vec<TokenTree>,
-    pub empty: Option<Vec<TokenTree>>,
+    pub body: Vec<Node>,
+    pub empty: Option<Vec<Node>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -721,7 +721,7 @@ impl PartialEq for Extends {
 pub struct Block {
     pub at: At,
     pub name: String,
-    pub nodes: Vec<TokenTree>,
+    pub nodes: Vec<Node>,
 }
 
 impl Block {
@@ -730,7 +730,7 @@ impl Block {
             self.nodes
                 .iter()
                 .filter_map(|node| match node {
-                    TokenTree::Tag(Tag::Block(block)) => {
+                    Node::Tag(Tag::Block(block)) => {
                         Some(std::iter::once(block).chain(block.nested_blocks()))
                     }
                     _ => None,
@@ -768,7 +768,7 @@ impl PartialEq for SimpleTag {
 #[derive(Clone, Debug)]
 pub struct SimpleBlockTag {
     pub func: Arc<Py<PyAny>>,
-    pub nodes: Vec<TokenTree>,
+    pub nodes: Vec<Node>,
     pub at: At,
     pub takes_context: bool,
     pub args: Vec<TagElement>,
@@ -841,13 +841,13 @@ pub struct CycleId(usize);
 pub enum Tag {
     Autoescape {
         enabled: AutoescapeEnabled,
-        nodes: Vec<TokenTree>,
+        nodes: Vec<Node>,
     },
     Block(Block),
     If {
         condition: IfCondition,
-        truthy: Vec<TokenTree>,
-        falsey: Option<Vec<TokenTree>>,
+        truthy: Vec<Node>,
+        falsey: Option<Vec<Node>>,
     },
     Extends(Extends),
     For(For),
@@ -978,7 +978,7 @@ macro_rules! until {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum TokenTree {
+pub enum Node {
     Text(Text),
     TranslatedText(Text),
     Int(BigInt),
@@ -988,7 +988,7 @@ pub enum TokenTree {
     Filter(Box<Filter>),
 }
 
-impl From<TagElement> for TokenTree {
+impl From<TagElement> for Node {
     fn from(tag_element: TagElement) -> Self {
         match tag_element {
             TagElement::Text(text) => Self::Text(text),
@@ -1001,7 +1001,7 @@ impl From<TagElement> for TokenTree {
     }
 }
 
-impl GetBlocks for TokenTree {
+impl GetBlocks for Node {
     fn get_blocks(&self) -> Box<dyn Iterator<Item = &Block> + '_> {
         match self {
             Self::Tag(tag) => tag.get_blocks(),
@@ -1010,7 +1010,7 @@ impl GetBlocks for TokenTree {
     }
 }
 
-impl GetBlocks for Vec<TokenTree> {
+impl GetBlocks for Vec<Node> {
     fn get_blocks(&self) -> Box<dyn Iterator<Item = &Block> + '_> {
         Box::new(self.iter().flat_map(|node| node.get_blocks()))
     }
@@ -1508,11 +1508,11 @@ impl<'t, 'py> Parser<'t, 'py> {
         }
     }
 
-    pub fn parse(&mut self) -> Result<Vec<TokenTree>, PyParseError> {
+    pub fn parse(&mut self) -> Result<Vec<Node>, PyParseError> {
         let mut nodes = Vec::new();
         while let Some(token) = self.lexer.next() {
             let node = match token.token_type {
-                TokenType::Text => TokenTree::Text(Text::new(token.at)),
+                TokenType::Text => Node::Text(Text::new(token.at)),
                 TokenType::Comment => continue,
                 TokenType::Variable => {
                     if self.first_tag.is_none() {
@@ -1526,11 +1526,11 @@ impl<'t, 'py> Parser<'t, 'py> {
                     .into()
                 }
                 TokenType::Tag => match self.parse_tag(token.content(self.template), token.at)? {
-                    Either::Left(token_tree) => {
+                    Either::Left(node) => {
                         if self.first_tag.is_none() {
                             self.first_tag = Some(token.at);
                         }
-                        token_tree
+                        node
                     }
                     Either::Right(end_tag) => {
                         return Err(ParseError::UnexpectedEndTag {
@@ -1551,11 +1551,11 @@ impl<'t, 'py> Parser<'t, 'py> {
         until: Until,
         start: Cow<'static, str>,
         start_at: At,
-    ) -> Result<(Vec<TokenTree>, EndTag), PyParseError> {
+    ) -> Result<(Vec<Node>, EndTag), PyParseError> {
         let mut nodes = Vec::new();
         while let Some(token) = self.lexer.next() {
             let node = match token.token_type {
-                TokenType::Text => TokenTree::Text(Text::new(token.at)),
+                TokenType::Text => Node::Text(Text::new(token.at)),
                 TokenType::Comment => continue,
                 TokenType::Variable => self
                     .parse_variable_or_filter(
@@ -1565,7 +1565,7 @@ impl<'t, 'py> Parser<'t, 'py> {
                     )?
                     .into(),
                 TokenType::Tag => match self.parse_tag(token.content(self.template), token.at)? {
-                    Either::Left(token_tree) => token_tree,
+                    Either::Left(node) => node,
                     Either::Right(end_tag) => {
                         if until.contains(&end_tag.end) {
                             return Ok((nodes, end_tag));
@@ -1796,7 +1796,7 @@ impl<'t, 'py> Parser<'t, 'py> {
         })
     }
 
-    fn parse_firstof(&self, parts: TagParts) -> Result<TokenTree, PyParseError> {
+    fn parse_firstof(&self, parts: TagParts) -> Result<Node, PyParseError> {
         let mut tokens = TagElementKwargLexer::new(self.template, parts.clone())
             .collect::<Result<Vec<_>, _>>()
             .map_err(ParseError::from)?;
@@ -1821,7 +1821,7 @@ impl<'t, 'py> Parser<'t, 'py> {
             vars.push(token.parse(self)?);
         }
 
-        Ok(TokenTree::Tag(Tag::FirstOf(FirstOf { vars, asvar })))
+        Ok(Node::Tag(Tag::FirstOf(FirstOf { vars, asvar })))
     }
 
     fn parse_cycle(&mut self, parts: TagParts) -> Result<Cycle, ParseError> {
@@ -1908,17 +1908,13 @@ impl<'t, 'py> Parser<'t, 'py> {
         Ok(cycle)
     }
 
-    fn parse_tag(
-        &mut self,
-        tag: &'t str,
-        at: At,
-    ) -> Result<Either<TokenTree, EndTag>, PyParseError> {
+    fn parse_tag(&mut self, tag: &'t str, at: At) -> Result<Either<Node, EndTag>, PyParseError> {
         let tag = lex_tag(tag, at.0 + START_TAG_LEN).map_err(ParseError::from)?;
 
         Ok(match tag.content(self.template) {
             "url" => Either::Left(self.parse_url(at, tag.parts)?),
             "firstof" => Either::Left(self.parse_firstof(tag.parts)?),
-            "csrf_token" => Either::Left(TokenTree::Tag(Tag::CsrfToken(CsrfToken))),
+            "csrf_token" => Either::Left(Node::Tag(Tag::CsrfToken(CsrfToken))),
             "load" => Either::Left(self.parse_load(at, tag.parts)?),
             "autoescape" => Either::Left(self.parse_autoescape(at, tag.parts)?),
             "endautoescape" => Either::Right(EndTag {
@@ -1971,16 +1967,14 @@ impl<'t, 'py> Parser<'t, 'py> {
                 parts: None,
             }),
             "include" => Either::Left(self.parse_include(at, tag.parts)?),
-            "lorem" => Either::Left(TokenTree::Tag(Tag::Lorem(self.parse_lorem(at, tag.parts)?))),
-            "comment" => Either::Left(TokenTree::Tag(Tag::Comment(
-                self.parse_comment(at, tag.parts)?,
-            ))),
+            "lorem" => Either::Left(Node::Tag(Tag::Lorem(self.parse_lorem(at, tag.parts)?))),
+            "comment" => Either::Left(Node::Tag(Tag::Comment(self.parse_comment(at, tag.parts)?))),
             "extends" => Either::Left(self.parse_extends(at, tag.parts)?),
-            "now" => Either::Left(TokenTree::Tag(Tag::Now(self.parse_now(tag.parts)?))),
-            "templatetag" => Either::Left(TokenTree::Tag(Tag::TemplateTag(
+            "now" => Either::Left(Node::Tag(Tag::Now(self.parse_now(tag.parts)?))),
+            "templatetag" => Either::Left(Node::Tag(Tag::TemplateTag(
                 lex_templatetag(self.template, tag.parts).map_err(ParseError::from)?,
             ))),
-            "cycle" => Either::Left(TokenTree::Tag(Tag::Cycle(self.parse_cycle(tag.parts)?))),
+            "cycle" => Either::Left(Node::Tag(Tag::Cycle(self.parse_cycle(tag.parts)?))),
             tag_name => match self.external_tags.get(tag_name) {
                 Some(TagContext::Simple(context)) => {
                     Either::Left(self.parse_simple_tag(context, at, tag.parts)?)
@@ -2107,7 +2101,7 @@ impl<'t, 'py> Parser<'t, 'py> {
         context: &SimpleTagContext,
         at: At,
         parts: TagParts,
-    ) -> Result<TokenTree, PyParseError> {
+    ) -> Result<Node, PyParseError> {
         let (args, kwargs, target_var) = self.parse_custom_tag_parts(parts, context)?;
         let tag = SimpleTag {
             func: context.func.clone().unbind().into(),
@@ -2117,7 +2111,7 @@ impl<'t, 'py> Parser<'t, 'py> {
             kwargs,
             target_var,
         };
-        Ok(TokenTree::Tag(Tag::SimpleTag(tag)))
+        Ok(Node::Tag(Tag::SimpleTag(tag)))
     }
 
     fn parse_simple_block_tag(
@@ -2127,7 +2121,7 @@ impl<'t, 'py> Parser<'t, 'py> {
         end_tag_name: String,
         at: At,
         parts: TagParts,
-    ) -> Result<TokenTree, PyParseError> {
+    ) -> Result<Node, PyParseError> {
         let (args, kwargs, target_var) = self.parse_custom_tag_parts(parts, &context)?;
         let until = until!(EndTagType::Custom(end_tag_name));
         let (nodes, _) = self.parse_until(until, Cow::Owned(tag_name), at)?;
@@ -2140,10 +2134,10 @@ impl<'t, 'py> Parser<'t, 'py> {
             kwargs,
             target_var,
         };
-        Ok(TokenTree::Tag(Tag::SimpleBlockTag(tag)))
+        Ok(Node::Tag(Tag::SimpleBlockTag(tag)))
     }
 
-    fn parse_load(&mut self, at: At, parts: TagParts) -> Result<TokenTree, PyParseError> {
+    fn parse_load(&mut self, at: At, parts: TagParts) -> Result<Node, PyParseError> {
         let tokens: Vec<_> = LoadLexer::new(self.template, parts).collect();
         let mut rev = tokens.iter().rev();
         if let (Some(last), Some(prev)) = (rev.next(), rev.next())
@@ -2169,7 +2163,7 @@ impl<'t, 'py> Parser<'t, 'py> {
                     .into());
                 }
             }
-            return Ok(TokenTree::Tag(Tag::Load));
+            return Ok(Node::Tag(Tag::Load));
         }
         for token in tokens {
             let library = token.load_library(self.py, &self.engine.libraries, self.template)?;
@@ -2180,7 +2174,7 @@ impl<'t, 'py> Parser<'t, 'py> {
                 self.load_tag(at, name, tag)?;
             }
         }
-        Ok(TokenTree::Tag(Tag::Load))
+        Ok(Node::Tag(Tag::Load))
     }
 
     fn load_tag(
@@ -2333,7 +2327,7 @@ impl<'t, 'py> Parser<'t, 'py> {
         library.getattr(intern!(self.py, "filters"))?.extract()
     }
 
-    fn parse_url(&self, at: At, parts: TagParts) -> Result<TokenTree, ParseError> {
+    fn parse_url(&self, at: At, parts: TagParts) -> Result<Node, ParseError> {
         let mut lexer = TagElementKwargLexer::new(self.template, parts);
         let Some(view_token) = lexer.next() else {
             return Err(ParseError::UrlTagNoArguments { at: at.into() });
@@ -2368,10 +2362,10 @@ impl<'t, 'py> Parser<'t, 'py> {
             kwargs,
             asvar,
         };
-        Ok(TokenTree::Tag(Tag::Url(url)))
+        Ok(Node::Tag(Tag::Url(url)))
     }
 
-    fn parse_extends(&mut self, at: At, parts: TagParts) -> Result<TokenTree, PyParseError> {
+    fn parse_extends(&mut self, at: At, parts: TagParts) -> Result<Node, PyParseError> {
         if let Some(first_tag_at) = self.first_tag {
             if self.seen_extends {
                 return Err(ParseError::DuplicateExtends {
@@ -2457,10 +2451,10 @@ impl<'t, 'py> Parser<'t, 'py> {
             engine: self.engine.clone(),
             blocks,
         };
-        Ok(TokenTree::Tag(Tag::Extends(extends)))
+        Ok(Node::Tag(Tag::Extends(extends)))
     }
 
-    fn parse_block(&mut self, at: At, parts: TagParts) -> Result<TokenTree, PyParseError> {
+    fn parse_block(&mut self, at: At, parts: TagParts) -> Result<Node, PyParseError> {
         let token = lex_block(self.template, parts, BlockType::Start).map_err(ParseError::from)?;
         let Some(token) = token else {
             return Err(ParseError::MissingBlockName { at: at.into() }.into());
@@ -2486,10 +2480,10 @@ impl<'t, 'py> Parser<'t, 'py> {
         let result = self.parse_until(until, "block".into(), at);
         self.in_block = in_block;
         let (nodes, _) = result?;
-        Ok(TokenTree::Tag(Tag::Block(Block { at, name, nodes })))
+        Ok(Node::Tag(Tag::Block(Block { at, name, nodes })))
     }
 
-    fn parse_include(&self, at: At, parts: TagParts) -> Result<TokenTree, ParseError> {
+    fn parse_include(&self, at: At, parts: TagParts) -> Result<Node, ParseError> {
         let mut lexer = IncludeLexer::new(self.template, parts);
         let Some(template_token) = lexer.lex_template()? else {
             return Err(ParseError::MissingArgument { at: at.into() });
@@ -2570,22 +2564,22 @@ impl<'t, 'py> Parser<'t, 'py> {
             forloop,
             only: only.is_some(),
         };
-        Ok(TokenTree::Tag(Tag::Include(include)))
+        Ok(Node::Tag(Tag::Include(include)))
     }
 
-    fn parse_verbatim(&mut self, at: At, parts: TagParts) -> Result<TokenTree, PyParseError> {
+    fn parse_verbatim(&mut self, at: At, parts: TagParts) -> Result<Node, PyParseError> {
         let name = parts.content(self.template).to_string();
         let (_, end_tag) =
             self.parse_until(until!(EndTagType::Verbatim(name)), "verbatim".into(), at)?;
         let start = at.0 + at.1;
-        Ok(TokenTree::Text(Text::new((start, end_tag.at.0 - start))))
+        Ok(Node::Text(Text::new((start, end_tag.at.0 - start))))
     }
 
-    fn parse_autoescape(&mut self, at: At, parts: TagParts) -> Result<TokenTree, PyParseError> {
+    fn parse_autoescape(&mut self, at: At, parts: TagParts) -> Result<Node, PyParseError> {
         let token = lex_autoescape_argument(self.template, parts).map_err(ParseError::from)?;
         let (nodes, _) =
             self.parse_until(until!(EndTagType::Autoescape), "autoescape".into(), at)?;
-        Ok(TokenTree::Tag(Tag::Autoescape {
+        Ok(Node::Tag(Tag::Autoescape {
             enabled: token.enabled,
             nodes,
         }))
@@ -2596,7 +2590,7 @@ impl<'t, 'py> Parser<'t, 'py> {
         at: At,
         parts: TagParts,
         start: &'static str,
-    ) -> Result<TokenTree, PyParseError> {
+    ) -> Result<Node, PyParseError> {
         let condition = parse_if_condition(self, parts, at)?;
         let until = until!(EndTagType::Elif, EndTagType::Else, EndTagType::EndIf);
         let (nodes, end_tag) = self.parse_until(until, start.into(), at)?;
@@ -2621,14 +2615,14 @@ impl<'t, 'py> Parser<'t, 'py> {
             } => None,
             _ => unreachable!(),
         };
-        Ok(TokenTree::Tag(Tag::If {
+        Ok(Node::Tag(Tag::If {
             condition,
             truthy: nodes,
             falsey,
         }))
     }
 
-    fn parse_for(&mut self, at: At, parts: TagParts) -> Result<TokenTree, PyParseError> {
+    fn parse_for(&mut self, at: At, parts: TagParts) -> Result<Node, PyParseError> {
         let (iterable, variables, reversed) = parse_for_loop(self, parts, at)?;
         let until = until!(EndTagType::Empty, EndTagType::EndFor);
         let (nodes, end_tag) = self.parse_until(until, "for".into(), at)?;
@@ -2649,7 +2643,7 @@ impl<'t, 'py> Parser<'t, 'py> {
             } => None,
             _ => unreachable!(),
         };
-        Ok(TokenTree::Tag(Tag::For(For {
+        Ok(Node::Tag(Tag::For(For {
             iterable,
             variables,
             reversed,
@@ -2706,9 +2700,9 @@ mod tests {
     use dtl_lexer::common::LexerError;
     use dtl_lexer::types::PartsIterator;
 
-    fn get_external_filter(node: &TokenTree) -> Arc<Py<PyAny>> {
+    fn get_external_filter(node: &Node) -> Arc<Py<PyAny>> {
         match node {
-            TokenTree::Filter(filter) => match &filter.filter {
+            Node::Filter(filter) => match &filter.filter {
                 FilterType::External(filter) => filter.filter.clone(),
                 _ => panic!(),
             },
@@ -2716,9 +2710,9 @@ mod tests {
         }
     }
 
-    fn get_external_filter_tag_element(node: &TokenTree) -> Arc<Py<PyAny>> {
+    fn get_external_filter_tag_element(node: &Node) -> Arc<Py<PyAny>> {
         match node {
-            TokenTree::Filter(filter) => match &filter.left {
+            Node::Filter(filter) => match &filter.left {
                 TagElement::Filter(filter) => match &filter.filter {
                     FilterType::External(filter) => filter.filter.clone(),
                     _ => panic!(),
@@ -2751,7 +2745,7 @@ mod tests {
             let mut parser = Parser::new(py, template_string, Engine::empty().into(), None);
             let nodes = parser.parse().unwrap();
             let text = Text::new((0, template.len()));
-            assert_eq!(nodes, vec![TokenTree::Text(text)]);
+            assert_eq!(nodes, vec![Node::Text(text)]);
             assert_eq!(template_string.content(text.at), template);
         });
     }
@@ -2790,7 +2784,7 @@ mod tests {
             let nodes = parser.parse().unwrap();
             let variable_at = (3, 3);
             let variable = Variable::Variable(variable_at);
-            assert_eq!(nodes, vec![TokenTree::Variable(variable)]);
+            assert_eq!(nodes, vec![Node::Variable(variable)]);
             assert_eq!(
                 PartsIterator::new(template, variable_at).collect::<Vec<_>>(),
                 vec![("foo", (3, 3))]
@@ -2808,7 +2802,7 @@ mod tests {
             let nodes = parser.parse().unwrap();
             let variable_at = (3, 11);
             let variable = Variable::Variable(variable_at);
-            assert_eq!(nodes, vec![TokenTree::Variable(variable)]);
+            assert_eq!(nodes, vec![Node::Variable(variable)]);
             assert_eq!(
                 PartsIterator::new(template, variable_at).collect::<Vec<_>>(),
                 vec![("foo", (3, 3)), ("bar", (7, 3)), ("baz", (11, 3))]
@@ -2832,7 +2826,7 @@ mod tests {
             let foo = Variable::Variable(foo_at);
             let external = get_external_filter(&nodes[0]);
             assert!(external.is_none(py));
-            let bar = TokenTree::Filter(Box::new(Filter {
+            let bar = Node::Filter(Box::new(Filter {
                 at: (7, 3),
                 all_at: (3, 7),
                 left: TagElement::Variable(foo),
@@ -2897,7 +2891,7 @@ mod tests {
             }));
             let external = get_external_filter(&nodes[0]);
             assert!(external.is_none(py));
-            let baz = TokenTree::Filter(Box::new(Filter {
+            let baz = Node::Filter(Box::new(Filter {
                 at: (11, 3),
                 all_at: (3, 11),
                 left: bar,
@@ -2927,7 +2921,7 @@ mod tests {
             let baz = Variable::Variable(baz_at);
             let external = get_external_filter(&nodes[0]);
             assert!(external.is_none(py));
-            let bar = TokenTree::Filter(Box::new(Filter {
+            let bar = Node::Filter(Box::new(Filter {
                 at: (7, 3),
                 all_at: (3, 7),
                 left: foo,
@@ -2962,7 +2956,7 @@ mod tests {
             let baz = Text::new((12, 3));
             let external = get_external_filter(&nodes[0]);
             assert!(external.is_none(py));
-            let bar = TokenTree::Filter(Box::new(Filter {
+            let bar = Node::Filter(Box::new(Filter {
                 at: (7, 3),
                 all_at: (3, 7),
                 left: foo,
@@ -2994,7 +2988,7 @@ mod tests {
             let baz = TranslatedText::new((14, 3));
             let external = get_external_filter(&nodes[0]);
             assert!(external.is_none(py));
-            let bar = TokenTree::Filter(Box::new(Filter {
+            let bar = Node::Filter(Box::new(Filter {
                 at: (7, 3),
                 all_at: (3, 7),
                 left: foo,
@@ -3029,7 +3023,7 @@ mod tests {
             };
             let external = get_external_filter(&nodes[0]);
             assert!(external.is_none(py));
-            let bar = TokenTree::Filter(Box::new(Filter {
+            let bar = Node::Filter(Box::new(Filter {
                 at: (7, 3),
                 all_at: (3, 7),
                 left: foo,
@@ -3060,7 +3054,7 @@ mod tests {
             };
             let external = get_external_filter(&nodes[0]);
             assert!(external.is_none(py));
-            let bar = TokenTree::Filter(Box::new(Filter {
+            let bar = Node::Filter(Box::new(Filter {
                 at: (7, 3),
                 all_at: (3, 7),
                 left: foo,
@@ -3091,7 +3085,7 @@ mod tests {
             };
             let external = get_external_filter(&nodes[0]);
             assert!(external.is_none(py));
-            let bar = TokenTree::Filter(Box::new(Filter {
+            let bar = Node::Filter(Box::new(Filter {
                 at: (7, 3),
                 all_at: (3, 7),
                 left: foo,
@@ -3155,7 +3149,7 @@ mod tests {
             let foo = TagElement::Variable(Variable::Variable((3, 3)));
             let baz_at = (15, 3);
             let baz = Variable::Variable(baz_at);
-            let bar = TokenTree::Filter(Box::new(Filter {
+            let bar = Node::Filter(Box::new(Filter {
                 at: (7, 7),
                 all_at: (3, 11),
                 left: foo,
@@ -3261,7 +3255,7 @@ mod tests {
             let mut parser = Parser::new(py, template.into(), Engine::empty().into(), None);
             let nodes = parser.parse().unwrap();
 
-            let url = TokenTree::Tag(Tag::Url(Url {
+            let url = Node::Tag(Tag::Url(Url {
                 at: (0, 25),
                 view_name: TagElement::Text(Text { at: (8, 13) }),
                 args: vec![],
@@ -3282,7 +3276,7 @@ mod tests {
             let mut parser = Parser::new(py, template.into(), Engine::empty().into(), None);
             let nodes = parser.parse().unwrap();
 
-            let url = TokenTree::Tag(Tag::Url(Url {
+            let url = Node::Tag(Tag::Url(Url {
                 at: (0, 28),
                 view_name: TagElement::TranslatedText(Text { at: (10, 13) }),
                 args: vec![],
@@ -3303,7 +3297,7 @@ mod tests {
             let mut parser = Parser::new(py, template.into(), Engine::empty().into(), None);
             let nodes = parser.parse().unwrap();
 
-            let url = TokenTree::Tag(Tag::Url(Url {
+            let url = Node::Tag(Tag::Url(Url {
                 at: (0, 24),
                 view_name: TagElement::Variable(Variable::Variable((7, 14))),
                 args: vec![],
@@ -3338,7 +3332,7 @@ mod tests {
                     (22, 7),
                 )),
             });
-            let url = TokenTree::Tag(Tag::Url(Url {
+            let url = Node::Tag(Tag::Url(Url {
                 at: (0, 39),
                 view_name: TagElement::Filter(default),
                 args: vec![],
@@ -3371,7 +3365,7 @@ mod tests {
             let mut parser = Parser::new(py, template.into(), Engine::empty().into(), None);
             let nodes = parser.parse().unwrap();
 
-            let url = TokenTree::Tag(Tag::Url(Url {
+            let url = Node::Tag(Tag::Url(Url {
                 at: (0, 12),
                 view_name: TagElement::Int(64.into()),
                 args: vec![],
@@ -3392,7 +3386,7 @@ mod tests {
             let mut parser = Parser::new(py, template.into(), Engine::empty().into(), None);
             let nodes = parser.parse().unwrap();
 
-            let url = TokenTree::Tag(Tag::Url(Url {
+            let url = Node::Tag(Tag::Url(Url {
                 at: (0, 66),
                 view_name: TagElement::Variable(Variable::Variable((7, 14))),
                 args: vec![
@@ -3430,7 +3424,7 @@ mod tests {
             let mut parser = Parser::new(py, template.into(), Engine::empty().into(), None);
             let nodes = parser.parse().unwrap();
 
-            let url = TokenTree::Tag(Tag::Url(Url {
+            let url = Node::Tag(Tag::Url(Url {
                 at: (0, 44),
                 view_name: TagElement::Variable(Variable::Variable((7, 14))),
                 args: vec![],
@@ -3454,7 +3448,7 @@ mod tests {
             let mut parser = Parser::new(py, template.into(), Engine::empty().into(), None);
             let nodes = parser.parse().unwrap();
 
-            let url = TokenTree::Tag(Tag::Url(Url {
+            let url = Node::Tag(Tag::Url(Url {
                 at: (0, 42),
                 view_name: TagElement::Variable(Variable::Variable((7, 14))),
                 args: vec![TagElement::Text(Text { at: (23, 3) })],
@@ -3475,7 +3469,7 @@ mod tests {
             let mut parser = Parser::new(py, template.into(), Engine::empty().into(), None);
             let nodes = parser.parse().unwrap();
 
-            let url = TokenTree::Tag(Tag::Url(Url {
+            let url = Node::Tag(Tag::Url(Url {
                 at: (0, 46),
                 view_name: TagElement::Variable(Variable::Variable((7, 14))),
                 args: vec![],
@@ -3496,7 +3490,7 @@ mod tests {
             let mut parser = Parser::new(py, template.into(), Engine::empty().into(), None);
             let nodes = parser.parse().unwrap();
 
-            let url = TokenTree::Tag(Tag::Url(Url {
+            let url = Node::Tag(Tag::Url(Url {
                 at: (0, 39),
                 view_name: TagElement::Variable(Variable::Variable((7, 14))),
                 args: vec![

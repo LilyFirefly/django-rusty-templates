@@ -26,8 +26,8 @@ use super::{
 use crate::error::{AnnotatePyErr, PyRenderError, RenderError, TupleUnpackError};
 use crate::parse::{
     Block, CsrfToken, Cycle, CycleValue, Extends, FirstOf, For, GetBlocks, IfCondition, Include,
-    IncludeTemplateName, Lorem, NamedCycle, Now, SilentNamedCycle, SimpleBlockTag, SimpleCycle,
-    SimpleTag, Tag, TagElement, TokenTree, Url,
+    IncludeTemplateName, Lorem, NamedCycle, Node, Now, SilentNamedCycle, SimpleBlockTag,
+    SimpleCycle, SimpleTag, Tag, TagElement, Url,
 };
 use crate::path::construct_relative_path;
 use crate::template::django_rusty_templates::{
@@ -1498,11 +1498,8 @@ impl Render for Extends {
         let parent_template_name = Arc::new(parent.filename.clone());
         for node in &parent.nodes {
             match node {
-                TokenTree::Text(_)
-                | TokenTree::TranslatedText(_)
-                | TokenTree::Int(_)
-                | TokenTree::Float(_) => {}
-                TokenTree::Tag(Tag::Extends(_)) => break,
+                Node::Text(_) | Node::TranslatedText(_) | Node::Int(_) | Node::Float(_) => {}
+                Node::Tag(Tag::Extends(_)) => break,
                 _ => {
                     for block in parent.nodes.get_blocks() {
                         block_context.push_front(

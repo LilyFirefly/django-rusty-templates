@@ -19,7 +19,7 @@ use super::{
 use crate::error::{
     AnnotatePyErr, ArgumentDoesNotExist, InnerVariableDoesNotExist, PyRenderError, RenderError,
 };
-use crate::parse::{TagElement, TokenTree};
+use crate::parse::{Node, TagElement};
 use crate::types::Argument;
 use crate::types::ArgumentType;
 //use crate::types::BlockSuper;
@@ -441,7 +441,7 @@ impl Evaluate for TagElement {
     }
 }
 
-impl Render for TokenTree {
+impl Render for Node {
     fn render<'t>(
         &self,
         py: Python<'_>,
