@@ -61,28 +61,28 @@ fn resolve_callable(variable: Bound<'_, PyAny>) -> PyResult<Option<Bound<'_, PyA
 /// See <https://github.com/django/django/blob/stable/5.2.x/django/template/base.py#L888-L919>
 fn lookup<'py>(variable: &Bound<'py, PyAny>, part: &str) -> PyResult<Option<Bound<'py, PyAny>>> {
     let py = variable.py();
-    let attribute_error = |err: &PyErr| {
+    let is_attribute_error = |err: &PyErr| {
         err.is_instance_of::<PyTypeError>(py) || err.is_instance_of::<PyAttributeError>(py)
     };
-    let item_error = |err: &PyErr| {
-        attribute_error(err)
+    let is_item_error = |err: &PyErr| {
+        is_attribute_error(err)
             || err.is_instance_of::<PyKeyError>(py)
             || err.is_instance_of::<PyValueError>(py)
             || err.is_instance_of::<PyIndexError>(py)
     };
     match variable.get_item(part) {
-        Err(err) if item_error(&err) => {}
+        Err(err) if is_item_error(&err) => {}
         result => return result.map(Some),
     }
     match variable.getattr(part) {
-        Err(err) if attribute_error(&err) && !variable.dir()?.contains(part)? => {}
+        Err(err) if is_attribute_error(&err) && !variable.dir()?.contains(part)? => {}
         result => return result.map(Some),
     }
     let Ok(index) = part.parse::<usize>() else {
         return Ok(None);
     };
     match variable.get_item(index) {
-        Err(err) if item_error(&err) => Ok(None),
+        Err(err) if is_item_error(&err) => Ok(None),
         result => result.map(Some),
     }
 }
