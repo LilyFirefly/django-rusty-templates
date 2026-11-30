@@ -32,6 +32,8 @@ from tests.utils import BrokenDunderStr
         pytest.param("it's a nice day", "It's A Nice Day", id="its"),
         pytest.param("don't stop", "Don't Stop", id="dont"),
         pytest.param("JOE'S CRAB SHACK", "Joe's Crab Shack", id="caps"),
+        pytest.param("the 'quoted' word", "The 'Quoted' Word", id="quoted"),
+        pytest.param("rock''n''roll", "Rock''N''Roll", id="double_apostrophe"),
         # Digits
         pytest.param("2 apples", "2 Apples", id="digit_start"),
         pytest.param("1st place", "1st Place", id="digit_with_letters"),
