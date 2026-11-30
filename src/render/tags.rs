@@ -76,17 +76,34 @@ impl Resolve for Url {
         failures: ResolveFailures,
         string_if_invalid: StringIfInvalid<'t>,
     ) -> ResolveResult<'t, 'py> {
-        let view_name = self
-            .view_name
-            .resolve(
+        let mut lookup_failure = None;
+        let view_name = match &self.view_name {
+            // Raise to keep the failed lookup for annotating `NoReverseMatch`.
+            TagElement::Variable(variable) => match variable.resolve(
                 py,
                 template,
                 template_name,
                 context,
-                failures,
+                ResolveFailures::Raise,
                 string_if_invalid,
-            )?
-            .into_content();
+            ) {
+                Err(PyRenderError::RenderError(RenderError::VariableDoesNotExist(failure))) => {
+                    lookup_failure = Some(failure);
+                    "".as_content()
+                }
+                view_name => view_name?.into_content(),
+            },
+            view_name => view_name
+                .resolve(
+                    py,
+                    template,
+                    template_name,
+                    context,
+                    failures,
+                    string_if_invalid,
+                )?
+                .into_content(),
+        };
         let reverse = REVERSE.import(py, "django.urls", "reverse")?;
 
         let current_app = current_app(py, context.request.as_ref())?;
@@ -133,7 +150,13 @@ impl Resolve for Url {
         };
         let url = match url {
             Ok(url) => Ok(url),
-            Err(error) => Err(error.annotate(py, self.at, "here", template)),
+            Err(error) => Err(match lookup_failure {
+                Some(failure) => {
+                    let key_at = (failure.key_at.offset(), failure.key_at.len());
+                    error.annotate(py, key_at, &failure.to_string(), template)
+                }
+                None => error.annotate(py, self.at, "here", template),
+            }),
         };
         Ok(ResolveContent::Content(match &self.asvar {
             None => Content::Py(PyContent {

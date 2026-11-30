@@ -164,8 +164,8 @@ def test_render_url_view_name_error(assert_render_error):
   × Reverse for '' not found. '' is not a valid view function or pattern name.
    ╭────
  1 │ {% url foo.bar.1b.baz %}
-   · ────────────┬───────────
-   ·             ╰── here
+   ·                ─┬
+   ·                 ╰── Failed lookup for key [1b] in 1
    ╰────
 """),
     )
