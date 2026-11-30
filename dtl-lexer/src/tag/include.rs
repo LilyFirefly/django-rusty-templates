@@ -3,12 +3,12 @@ use thiserror::Error;
 
 use crate::common::text_content_at;
 use crate::tag::TagParts;
-use crate::tag::common::TagElementTokenType;
+use crate::tag::common::TagElementKind;
 use crate::tag::kwarg::{TagElementKwargLexer, TagElementKwargLexerError, TagElementKwargToken};
 use crate::types::{At, TemplateString};
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum IncludeTemplateTokenType {
+pub enum IncludeTemplateKind {
     Text,
     Variable,
 }
@@ -16,14 +16,14 @@ pub enum IncludeTemplateTokenType {
 #[derive(Debug, PartialEq, Eq)]
 pub struct IncludeTemplateToken {
     pub at: At,
-    pub token_type: IncludeTemplateTokenType,
+    pub kind: IncludeTemplateKind,
 }
 
 impl IncludeTemplateToken {
     pub fn content_at(&self) -> At {
-        match self.token_type {
-            IncludeTemplateTokenType::Variable => self.at,
-            IncludeTemplateTokenType::Text => text_content_at(self.at),
+        match self.kind {
+            IncludeTemplateKind::Variable => self.at,
+            IncludeTemplateKind::Text => text_content_at(self.at),
         }
     }
 }
@@ -99,24 +99,21 @@ impl<'t> IncludeLexer<'t> {
                 at: kwarg_at.into(),
             }),
             None => {
-                let token_type = match token.token_type {
-                    TagElementTokenType::Text => IncludeTemplateTokenType::Text,
-                    TagElementTokenType::Variable => IncludeTemplateTokenType::Variable,
-                    TagElementTokenType::Numeric => {
+                let kind = match token.kind {
+                    TagElementKind::Text => IncludeTemplateKind::Text,
+                    TagElementKind::Variable => IncludeTemplateKind::Variable,
+                    TagElementKind::Numeric => {
                         return Err(IncludeLexerError::InvalidTemplateName {
                             at: token.at.into(),
                         });
                     }
-                    TagElementTokenType::TranslatedText => {
+                    TagElementKind::TranslatedText => {
                         return Err(IncludeLexerError::TranslatedTemplateName {
                             at: token.at.into(),
                         });
                     }
                 };
-                Ok(Some(IncludeTemplateToken {
-                    at: token.at,
-                    token_type,
-                }))
+                Ok(Some(IncludeTemplateToken { at: token.at, kind }))
             }
         }
     }
@@ -148,7 +145,7 @@ impl<'t> IncludeLexer<'t> {
         match token {
             TagElementKwargToken {
                 at,
-                token_type: TagElementTokenType::Variable,
+                kind: TagElementKind::Variable,
                 kwarg: None,
             } => match self.template.content(at) {
                 "with" => Ok(IncludeWithToken::With(at)),
@@ -179,7 +176,7 @@ impl Iterator for IncludeLexer<'_> {
         Some(match token.kwarg {
             Some(kwarg_at) => Ok(IncludeToken::Kwarg { kwarg_at, token }),
             None => {
-                if token.token_type == TagElementTokenType::Variable
+                if token.kind == TagElementKind::Variable
                     && self.template.content(token.at) == "only"
                 {
                     self.lex_only(token.at)

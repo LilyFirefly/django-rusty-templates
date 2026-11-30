@@ -1,6 +1,6 @@
 use crate::common::LexerError;
 use crate::tag::TagParts;
-use crate::tag::common::TagElementTokenType::Variable;
+use crate::tag::common::TagElementKind::Variable;
 use crate::tag::common::{TagElementLexer, TagElementToken};
 use crate::types::{At, TemplateString};
 use miette::{Diagnostic, SourceSpan};
@@ -28,7 +28,7 @@ impl<'t> NowLexer<'t> {
             | LexerError::InvalidVariableName { at }
             | LexerError::MissingTranslatedString { at } => Ok(Some(TagElementToken {
                 at: (at.offset(), at.len()),
-                token_type: Variable,
+                kind: Variable,
             })),
             // TODO: Django's tokenizer does not treats {% now "Y"invalid %} as lexical error.
             //       We match this behavior here for compatibility, but this should be reverted to a strict LexerError
@@ -41,7 +41,7 @@ impl<'t> NowLexer<'t> {
 
                 Ok(Some(TagElementToken {
                     at: (start_of_tag, total_len),
-                    token_type: Variable,
+                    kind: Variable,
                 }))
             }
         })

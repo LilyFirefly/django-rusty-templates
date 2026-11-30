@@ -7,7 +7,7 @@ use crate::tag::TagParts;
 use crate::types::{At, TemplateString};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TagElementTokenType {
+pub enum TagElementKind {
     Numeric,
     Text,
     TranslatedText,
@@ -17,16 +17,16 @@ pub enum TagElementTokenType {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TagElementToken {
     pub at: At,
-    pub token_type: TagElementTokenType,
+    pub kind: TagElementKind,
 }
 
 impl TagElementToken {
     pub fn content_at(&self) -> At {
-        match self.token_type {
-            TagElementTokenType::Variable => self.at,
-            TagElementTokenType::Numeric => self.at,
-            TagElementTokenType::Text => text_content_at(self.at),
-            TagElementTokenType::TranslatedText => translated_text_content_at(self.at),
+        match self.kind {
+            TagElementKind::Variable => self.at,
+            TagElementKind::Numeric => self.at,
+            TagElementKind::Text => text_content_at(self.at),
+            TagElementKind::TranslatedText => translated_text_content_at(self.at),
         }
     }
 }
@@ -50,7 +50,7 @@ impl<'t> TagElementLexer<'t> {
         self.byte = byte;
         TagElementToken {
             at,
-            token_type: TagElementTokenType::Numeric,
+            kind: TagElementKind::Numeric,
         }
     }
 
@@ -64,7 +64,7 @@ impl<'t> TagElementLexer<'t> {
                 self.rest = rest;
                 self.byte = byte;
                 Ok(TagElementToken {
-                    token_type: TagElementTokenType::Text,
+                    kind: TagElementKind::Text,
                     at,
                 })
             }
@@ -84,7 +84,7 @@ impl<'t> TagElementLexer<'t> {
                 self.rest = rest;
                 self.byte = byte;
                 Ok(TagElementToken {
-                    token_type: TagElementTokenType::TranslatedText,
+                    kind: TagElementKind::TranslatedText,
                     at,
                 })
             }
@@ -100,7 +100,7 @@ impl<'t> TagElementLexer<'t> {
         self.rest = rest;
         self.byte = byte;
         TagElementToken {
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
             at,
         }
     }
@@ -160,7 +160,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementToken {
             at: (7, 5),
-            token_type: TagElementTokenType::Text,
+            kind: TagElementKind::Text,
         };
         assert_eq!(tokens, vec![Ok(name)]);
     }
@@ -173,7 +173,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementToken {
             at: (7, 5),
-            token_type: TagElementTokenType::Text,
+            kind: TagElementKind::Text,
         };
         assert_eq!(tokens, vec![Ok(name)]);
     }
@@ -195,7 +195,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementToken {
             at: (7, 3),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
         };
         assert_eq!(tokens, vec![Ok(name)]);
     }
@@ -208,7 +208,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementToken {
             at: (7, 18),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
         };
         assert_eq!(tokens, vec![Ok(name)]);
     }
@@ -221,7 +221,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementToken {
             at: (7, 19),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
         };
         assert_eq!(tokens, vec![Ok(name)]);
     }
@@ -234,7 +234,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementToken {
             at: (7, 19),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
         };
         assert_eq!(tokens, vec![Ok(name)]);
     }
@@ -247,7 +247,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementToken {
             at: (7, 22),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
         };
         assert_eq!(tokens, vec![Ok(name)]);
     }
@@ -260,7 +260,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementToken {
             at: (7, 4),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
         };
         assert_eq!(tokens, vec![Ok(name)]);
     }
@@ -273,7 +273,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementToken {
             at: (7, 8),
-            token_type: TagElementTokenType::TranslatedText,
+            kind: TagElementKind::TranslatedText,
         };
         assert_eq!(tokens, vec![Ok(name)]);
     }
@@ -298,7 +298,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementToken {
             at: (7, 1),
-            token_type: TagElementTokenType::Numeric,
+            kind: TagElementKind::Numeric,
         };
         assert_eq!(tokens, vec![Ok(name)]);
     }
@@ -311,11 +311,11 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let home = TagElementToken {
             at: (7, 6),
-            token_type: TagElementTokenType::Text,
+            kind: TagElementKind::Text,
         };
         let next = TagElementToken {
             at: (14, 4),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
         };
         assert_eq!(tokens, vec![Ok(home), Ok(next)]);
     }

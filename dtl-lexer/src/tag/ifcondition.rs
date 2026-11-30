@@ -32,7 +32,7 @@ pub enum IfConditionOperator {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum IfConditionTokenType {
+pub enum IfConditionKind {
     Atom(IfConditionAtom),
     Operator(IfConditionOperator),
     Not,
@@ -41,14 +41,14 @@ pub enum IfConditionTokenType {
 #[derive(Debug, PartialEq, Eq)]
 pub struct IfConditionToken {
     pub at: At,
-    pub token_type: IfConditionTokenType,
+    pub kind: IfConditionKind,
 }
 
 impl IfConditionToken {
     pub fn content_at(&self) -> At {
-        match self.token_type {
-            IfConditionTokenType::Atom(IfConditionAtom::Text) => text_content_at(self.at),
-            IfConditionTokenType::Atom(IfConditionAtom::TranslatedText) => {
+        match self.kind {
+            IfConditionKind::Atom(IfConditionAtom::Text) => text_content_at(self.at),
+            IfConditionKind::Atom(IfConditionAtom::TranslatedText) => {
                 translated_text_content_at(self.at)
             }
             _ => self.at,
@@ -99,7 +99,7 @@ impl<'t> IfConditionLexer<'t> {
         self.rest = rest;
         self.byte = byte;
         IfConditionToken {
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::Variable),
+            kind: IfConditionKind::Atom(IfConditionAtom::Variable),
             at,
         }
     }
@@ -110,7 +110,7 @@ impl<'t> IfConditionLexer<'t> {
         self.byte = byte;
         IfConditionToken {
             at,
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::Numeric),
+            kind: IfConditionKind::Atom(IfConditionAtom::Numeric),
         }
     }
 
@@ -124,7 +124,7 @@ impl<'t> IfConditionLexer<'t> {
                 self.rest = rest;
                 self.byte = byte;
                 Ok(IfConditionToken {
-                    token_type: IfConditionTokenType::Atom(IfConditionAtom::Text),
+                    kind: IfConditionKind::Atom(IfConditionAtom::Text),
                     at,
                 })
             }
@@ -144,7 +144,7 @@ impl<'t> IfConditionLexer<'t> {
                 self.rest = rest;
                 self.byte = byte;
                 Ok(IfConditionToken {
-                    token_type: IfConditionTokenType::Atom(IfConditionAtom::TranslatedText),
+                    kind: IfConditionKind::Atom(IfConditionAtom::TranslatedText),
                     at,
                 })
             }
@@ -181,15 +181,9 @@ impl Iterator for IfConditionLexer<'_> {
         }
 
         let index = self.rest.next_whitespace();
-        let (token_type, index) = match &self.rest[..index] {
-            "and" => (
-                IfConditionTokenType::Operator(IfConditionOperator::And),
-                index,
-            ),
-            "or" => (
-                IfConditionTokenType::Operator(IfConditionOperator::Or),
-                index,
-            ),
+        let (kind, index) = match &self.rest[..index] {
+            "and" => (IfConditionKind::Operator(IfConditionOperator::And), index),
+            "or" => (IfConditionKind::Operator(IfConditionOperator::Or), index),
             "not" => {
                 let rest = &self.rest[index..];
                 let whitespace_index = rest.next_non_whitespace();
@@ -197,40 +191,34 @@ impl Iterator for IfConditionLexer<'_> {
                 let next_index = rest.next_whitespace();
                 match &rest[..next_index] {
                     "in" => (
-                        IfConditionTokenType::Operator(IfConditionOperator::NotIn),
+                        IfConditionKind::Operator(IfConditionOperator::NotIn),
                         index + whitespace_index + next_index,
                     ),
-                    _ => (IfConditionTokenType::Not, index),
+                    _ => (IfConditionKind::Not, index),
                 }
             }
-            "==" => (
-                IfConditionTokenType::Operator(IfConditionOperator::Equal),
-                index,
-            ),
+            "==" => (IfConditionKind::Operator(IfConditionOperator::Equal), index),
             "!=" => (
-                IfConditionTokenType::Operator(IfConditionOperator::NotEqual),
+                IfConditionKind::Operator(IfConditionOperator::NotEqual),
                 index,
             ),
             "<" => (
-                IfConditionTokenType::Operator(IfConditionOperator::LessThan),
+                IfConditionKind::Operator(IfConditionOperator::LessThan),
                 index,
             ),
             ">" => (
-                IfConditionTokenType::Operator(IfConditionOperator::GreaterThan),
+                IfConditionKind::Operator(IfConditionOperator::GreaterThan),
                 index,
             ),
             "<=" => (
-                IfConditionTokenType::Operator(IfConditionOperator::LessThanEqual),
+                IfConditionKind::Operator(IfConditionOperator::LessThanEqual),
                 index,
             ),
             ">=" => (
-                IfConditionTokenType::Operator(IfConditionOperator::GreaterThanEqual),
+                IfConditionKind::Operator(IfConditionOperator::GreaterThanEqual),
                 index,
             ),
-            "in" => (
-                IfConditionTokenType::Operator(IfConditionOperator::In),
-                index,
-            ),
+            "in" => (IfConditionKind::Operator(IfConditionOperator::In), index),
             "is" => {
                 let rest = &self.rest[index..];
                 let whitespace_index = rest.next_non_whitespace();
@@ -238,13 +226,10 @@ impl Iterator for IfConditionLexer<'_> {
                 let next_index = rest.next_whitespace();
                 match &rest[..next_index] {
                     "not" => (
-                        IfConditionTokenType::Operator(IfConditionOperator::IsNot),
+                        IfConditionKind::Operator(IfConditionOperator::IsNot),
                         index + whitespace_index + next_index,
                     ),
-                    _ => (
-                        IfConditionTokenType::Operator(IfConditionOperator::Is),
-                        index,
-                    ),
+                    _ => (IfConditionKind::Operator(IfConditionOperator::Is), index),
                 }
             }
             _ => return Some(self.lex_condition()),
@@ -256,7 +241,7 @@ impl Iterator for IfConditionLexer<'_> {
         self.byte += index + next_index;
         self.rest = &rest[next_index..];
 
-        Some(Ok(IfConditionToken { at, token_type }))
+        Some(Ok(IfConditionToken { at, kind }))
     }
 }
 
@@ -273,7 +258,7 @@ mod tests {
 
         let foo = IfConditionToken {
             at: (6, 3),
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::Variable),
+            kind: IfConditionKind::Atom(IfConditionAtom::Variable),
         };
         assert_eq!(tokens, vec![Ok(foo)]);
     }
@@ -287,7 +272,7 @@ mod tests {
 
         let foo = IfConditionToken {
             at: (6, 4),
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::Variable),
+            kind: IfConditionKind::Atom(IfConditionAtom::Variable),
         };
         assert_eq!(tokens, vec![Ok(foo)]);
     }
@@ -301,7 +286,7 @@ mod tests {
 
         let numeric = IfConditionToken {
             at: (6, 3),
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::Numeric),
+            kind: IfConditionKind::Atom(IfConditionAtom::Numeric),
         };
         assert_eq!(tokens, vec![Ok(numeric)]);
     }
@@ -315,7 +300,7 @@ mod tests {
 
         let text = IfConditionToken {
             at: (6, 5),
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::Text),
+            kind: IfConditionKind::Atom(IfConditionAtom::Text),
         };
         assert_eq!(tokens, vec![Ok(text)]);
     }
@@ -329,7 +314,7 @@ mod tests {
 
         let text = IfConditionToken {
             at: (6, 5),
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::Text),
+            kind: IfConditionKind::Atom(IfConditionAtom::Text),
         };
         assert_eq!(tokens, vec![Ok(text)]);
     }
@@ -343,7 +328,7 @@ mod tests {
 
         let text = IfConditionToken {
             at: (6, 8),
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::TranslatedText),
+            kind: IfConditionKind::Atom(IfConditionAtom::TranslatedText),
         };
         assert_eq!(tokens, vec![Ok(text)]);
     }
@@ -368,7 +353,7 @@ mod tests {
 
         let and = IfConditionToken {
             at: (6, 3),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::And),
+            kind: IfConditionKind::Operator(IfConditionOperator::And),
         };
         assert_eq!(tokens, vec![Ok(and)]);
     }
@@ -382,7 +367,7 @@ mod tests {
 
         let or = IfConditionToken {
             at: (6, 2),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::Or),
+            kind: IfConditionKind::Operator(IfConditionOperator::Or),
         };
         assert_eq!(tokens, vec![Ok(or)]);
     }
@@ -396,7 +381,7 @@ mod tests {
 
         let not = IfConditionToken {
             at: (6, 3),
-            token_type: IfConditionTokenType::Not,
+            kind: IfConditionKind::Not,
         };
         assert_eq!(tokens, vec![Ok(not)]);
     }
@@ -410,7 +395,7 @@ mod tests {
 
         let equal = IfConditionToken {
             at: (6, 2),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::Equal),
+            kind: IfConditionKind::Operator(IfConditionOperator::Equal),
         };
         assert_eq!(tokens, vec![Ok(equal)]);
     }
@@ -424,7 +409,7 @@ mod tests {
 
         let not_equal = IfConditionToken {
             at: (6, 2),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::NotEqual),
+            kind: IfConditionKind::Operator(IfConditionOperator::NotEqual),
         };
         assert_eq!(tokens, vec![Ok(not_equal)]);
     }
@@ -438,7 +423,7 @@ mod tests {
 
         let less_than = IfConditionToken {
             at: (6, 1),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::LessThan),
+            kind: IfConditionKind::Operator(IfConditionOperator::LessThan),
         };
         assert_eq!(tokens, vec![Ok(less_than)]);
     }
@@ -452,7 +437,7 @@ mod tests {
 
         let greater_than = IfConditionToken {
             at: (6, 1),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::GreaterThan),
+            kind: IfConditionKind::Operator(IfConditionOperator::GreaterThan),
         };
         assert_eq!(tokens, vec![Ok(greater_than)]);
     }
@@ -466,7 +451,7 @@ mod tests {
 
         let less_equal = IfConditionToken {
             at: (6, 2),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::LessThanEqual),
+            kind: IfConditionKind::Operator(IfConditionOperator::LessThanEqual),
         };
         assert_eq!(tokens, vec![Ok(less_equal)]);
     }
@@ -480,7 +465,7 @@ mod tests {
 
         let greater_equal = IfConditionToken {
             at: (6, 2),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::GreaterThanEqual),
+            kind: IfConditionKind::Operator(IfConditionOperator::GreaterThanEqual),
         };
         assert_eq!(tokens, vec![Ok(greater_equal)]);
     }
@@ -494,7 +479,7 @@ mod tests {
 
         let in_ = IfConditionToken {
             at: (6, 2),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::In),
+            kind: IfConditionKind::Operator(IfConditionOperator::In),
         };
         assert_eq!(tokens, vec![Ok(in_)]);
     }
@@ -508,7 +493,7 @@ mod tests {
 
         let not_in = IfConditionToken {
             at: (6, 6),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::NotIn),
+            kind: IfConditionKind::Operator(IfConditionOperator::NotIn),
         };
         assert_eq!(tokens, vec![Ok(not_in)]);
     }
@@ -522,7 +507,7 @@ mod tests {
 
         let is = IfConditionToken {
             at: (6, 2),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::Is),
+            kind: IfConditionKind::Operator(IfConditionOperator::Is),
         };
         assert_eq!(tokens, vec![Ok(is)]);
     }
@@ -536,7 +521,7 @@ mod tests {
 
         let is_not = IfConditionToken {
             at: (6, 6),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::IsNot),
+            kind: IfConditionKind::Operator(IfConditionOperator::IsNot),
         };
         assert_eq!(tokens, vec![Ok(is_not)]);
     }
@@ -550,39 +535,39 @@ mod tests {
 
         let foobar = IfConditionToken {
             at: (6, 22),
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::Variable),
+            kind: IfConditionKind::Atom(IfConditionAtom::Variable),
         };
         let and = IfConditionToken {
             at: (29, 3),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::And),
+            kind: IfConditionKind::Operator(IfConditionOperator::And),
         };
         let count = IfConditionToken {
             at: (33, 5),
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::Variable),
+            kind: IfConditionKind::Atom(IfConditionAtom::Variable),
         };
         let greater_equal = IfConditionToken {
             at: (39, 2),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::GreaterThanEqual),
+            kind: IfConditionKind::Operator(IfConditionOperator::GreaterThanEqual),
         };
         let numeric = IfConditionToken {
             at: (42, 3),
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::Numeric),
+            kind: IfConditionKind::Atom(IfConditionAtom::Numeric),
         };
         let or = IfConditionToken {
             at: (46, 2),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::Or),
+            kind: IfConditionKind::Operator(IfConditionOperator::Or),
         };
         let enabled = IfConditionToken {
             at: (49, 7),
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::Variable),
+            kind: IfConditionKind::Atom(IfConditionAtom::Variable),
         };
         let is_not = IfConditionToken {
             at: (57, 6),
-            token_type: IfConditionTokenType::Operator(IfConditionOperator::IsNot),
+            kind: IfConditionKind::Operator(IfConditionOperator::IsNot),
         };
         let falsey = IfConditionToken {
             at: (64, 5),
-            token_type: IfConditionTokenType::Atom(IfConditionAtom::Variable),
+            kind: IfConditionKind::Atom(IfConditionAtom::Variable),
         };
         let condition = vec![
             Ok(foobar),

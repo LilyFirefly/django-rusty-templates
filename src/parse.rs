@@ -39,30 +39,30 @@ use crate::filters::WordcountFilter;
 use crate::filters::WordwrapFilter;
 use crate::filters::YesnoFilter;
 use dtl_lexer::common::{LexerError, get_all_at, text_content_at, translated_text_content_at};
-use dtl_lexer::core::{Lexer, TokenType};
+use dtl_lexer::core::{Lexer, TokenKind};
 use dtl_lexer::python_compat;
 use dtl_lexer::tag::autoescape::{AutoescapeEnabled, AutoescapeError, lex_autoescape_argument};
-use dtl_lexer::tag::block::{BlockLexerError, BlockType, lex_block};
-use dtl_lexer::tag::common::{TagElementLexer, TagElementToken, TagElementTokenType};
-use dtl_lexer::tag::forloop::{ForLexer, ForLexerError, ForLexerInError, ForTokenType};
+use dtl_lexer::tag::block::{BlockKind, BlockLexerError, lex_block};
+use dtl_lexer::tag::common::{TagElementKind, TagElementLexer, TagElementToken};
+use dtl_lexer::tag::forloop::{ForKind, ForLexer, ForLexerError, ForLexerInError};
 use dtl_lexer::tag::ifcondition::{
-    IfConditionAtom, IfConditionLexer, IfConditionOperator, IfConditionTokenType,
+    IfConditionAtom, IfConditionKind, IfConditionLexer, IfConditionOperator,
 };
 use dtl_lexer::tag::include::{
-    IncludeLexer, IncludeLexerError, IncludeTemplateToken, IncludeTemplateTokenType, IncludeToken,
+    IncludeLexer, IncludeLexerError, IncludeTemplateKind, IncludeTemplateToken, IncludeToken,
     IncludeWithToken,
 };
 use dtl_lexer::tag::kwarg::{
     TagElementKwargLexer, TagElementKwargLexerError, TagElementKwargToken,
 };
 use dtl_lexer::tag::load::{LoadLexer, LoadToken};
-use dtl_lexer::tag::lorem::{LoremError, LoremLexer, LoremMethod, LoremTokenType};
+use dtl_lexer::tag::lorem::{LoremError, LoremKind, LoremLexer, LoremMethod};
 use dtl_lexer::tag::now::{NowError, NowLexer};
 use dtl_lexer::tag::templatetag::{TemplateTag, TemplateTagError, lex_templatetag};
 use dtl_lexer::tag::{TagLexerError, TagParts, lex_tag};
 use dtl_lexer::types::{At, TemplateString};
 use dtl_lexer::variable::{
-    Argument as ArgumentToken, VariableLexerError, VariableToken, lex_variable_or_filter,
+    Argument as ArgumentToken, VariableKind, VariableLexerError, lex_variable_or_filter,
 };
 use dtl_lexer::{START_TAG_LEN, TemplateContent};
 
@@ -295,15 +295,11 @@ impl Parse<TagElement> for TagElementToken {
         let content_at = self.content_at();
         let (start, _len) = content_at;
         let content = parser.template.content(content_at);
-        match self.token_type {
-            TagElementTokenType::Numeric => parse_numeric(content, self.at),
-            TagElementTokenType::Text => Ok(TagElement::Text(Text::new(content_at))),
-            TagElementTokenType::TranslatedText => {
-                Ok(TagElement::TranslatedText(Text::new(content_at)))
-            }
-            TagElementTokenType::Variable => {
-                parser.parse_variable_or_filter(content, content_at, start)
-            }
+        match self.kind {
+            TagElementKind::Numeric => parse_numeric(content, self.at),
+            TagElementKind::Text => Ok(TagElement::Text(Text::new(content_at))),
+            TagElementKind::TranslatedText => Ok(TagElement::TranslatedText(Text::new(content_at))),
+            TagElementKind::Variable => parser.parse_variable_or_filter(content, content_at, start),
         }
     }
 }
@@ -313,15 +309,11 @@ impl Parse<TagElement> for TagElementKwargToken {
         let content_at = self.content_at();
         let (start, _len) = content_at;
         let content = parser.template.content(content_at);
-        match self.token_type {
-            TagElementTokenType::Numeric => parse_numeric(content, self.at),
-            TagElementTokenType::Text => Ok(TagElement::Text(Text::new(content_at))),
-            TagElementTokenType::TranslatedText => {
-                Ok(TagElement::TranslatedText(Text::new(content_at)))
-            }
-            TagElementTokenType::Variable => {
-                parser.parse_variable_or_filter(content, content_at, start)
-            }
+        match self.kind {
+            TagElementKind::Numeric => parse_numeric(content, self.at),
+            TagElementKind::Text => Ok(TagElement::Text(Text::new(content_at))),
+            TagElementKind::TranslatedText => Ok(TagElement::TranslatedText(Text::new(content_at))),
+            TagElementKind::Variable => parser.parse_variable_or_filter(content, content_at, start),
         }
     }
 }
@@ -382,9 +374,9 @@ fn parse_include_template_token(
     let content_at = token.content_at();
     let (start, _len) = content_at;
     let content = parser.template.content(content_at);
-    Ok(match token.token_type {
-        IncludeTemplateTokenType::Text => IncludeTemplateName::Text(Text::new(content_at)),
-        IncludeTemplateTokenType::Variable => IncludeTemplateName::Variable(
+    Ok(match token.kind {
+        IncludeTemplateKind::Text => IncludeTemplateName::Text(Text::new(content_at)),
+        IncludeTemplateKind::Variable => IncludeTemplateName::Variable(
             parser.parse_variable_or_filter(content, content_at, start)?,
         ),
     })
@@ -397,17 +389,17 @@ fn parse_extends_template_token(
     let content_at = token.content_at();
     let (start, _len) = content_at;
     let content = parser.template.content(content_at);
-    Ok(match token.token_type {
-        TagElementTokenType::Text => IncludeTemplateName::Text(Text::new(content_at)),
-        TagElementTokenType::Variable => IncludeTemplateName::Variable(
+    Ok(match token.kind {
+        TagElementKind::Text => IncludeTemplateName::Text(Text::new(content_at)),
+        TagElementKind::Variable => IncludeTemplateName::Variable(
             parser.parse_variable_or_filter(content, content_at, start)?,
         ),
-        TagElementTokenType::Numeric => {
+        TagElementKind::Numeric => {
             return Err(ParseError::InvalidTemplateName {
                 at: content_at.into(),
             });
         }
-        TagElementTokenType::TranslatedText => std::todo!(),
+        TagElementKind::TranslatedText => std::todo!(),
     })
 }
 
@@ -461,20 +453,20 @@ fn parse_if_binding_power(
     };
     let content = token.content(parser.template);
     let token_at = token.content_at();
-    let mut lhs = match token.token_type {
-        IfConditionTokenType::Atom(IfConditionAtom::Numeric) => {
+    let mut lhs = match token.kind {
+        IfConditionKind::Atom(IfConditionAtom::Numeric) => {
             IfCondition::Variable(parse_numeric(content, token_at)?)
         }
-        IfConditionTokenType::Atom(IfConditionAtom::Text) => {
+        IfConditionKind::Atom(IfConditionAtom::Text) => {
             IfCondition::Variable(TagElement::Text(Text::new(token_at)))
         }
-        IfConditionTokenType::Atom(IfConditionAtom::TranslatedText) => {
+        IfConditionKind::Atom(IfConditionAtom::TranslatedText) => {
             IfCondition::Variable(TagElement::TranslatedText(Text::new(token_at)))
         }
-        IfConditionTokenType::Atom(IfConditionAtom::Variable) => {
+        IfConditionKind::Atom(IfConditionAtom::Variable) => {
             IfCondition::Variable(parser.parse_variable_or_filter(content, token_at, token.at.0)?)
         }
-        IfConditionTokenType::Not => {
+        IfConditionKind::Not => {
             let if_condition = parse_if_binding_power(parser, lexer, NOT_BINDING_POWER, token_at)?;
             IfCondition::Not(Box::new(if_condition))
         }
@@ -492,14 +484,14 @@ fn parse_if_binding_power(
             Some(Err(e)) => return Err(e.clone().into()),
             Some(Ok(token)) => token,
         };
-        let operator = match &token.token_type {
-            IfConditionTokenType::Atom(_) | IfConditionTokenType::Not => {
+        let operator = match &token.kind {
+            IfConditionKind::Atom(_) | IfConditionKind::Not => {
                 return Err(ParseError::UnusedExpression {
                     at: token.at.into(),
                     expression: parser.template.content(token.at).to_string(),
                 });
             }
-            IfConditionTokenType::Operator(operator) => *operator,
+            IfConditionKind::Operator(operator) => *operator,
         };
         let binding_power = operator.binding_power();
         if binding_power <= min_binding_power {
@@ -619,18 +611,18 @@ fn parse_for_loop(
         .map(|token| token.content(parser.template).to_string())
         .collect();
     let expression_content = expression_token.content(parser.template);
-    let expression = match expression_token.token_type {
-        ForTokenType::Numeric => {
+    let expression = match expression_token.kind {
+        ForKind::Numeric => {
             return Err(ParseError::NotIterable {
                 literal: expression_content.to_string(),
                 at: expression_token.at.into(),
             });
         }
-        ForTokenType::Text => TagElement::Text(Text::new(text_content_at(expression_token.at))),
-        ForTokenType::TranslatedText => {
+        ForKind::Text => TagElement::Text(Text::new(text_content_at(expression_token.at))),
+        ForKind::TranslatedText => {
             TagElement::TranslatedText(Text::new(translated_text_content_at(expression_token.at)))
         }
-        ForTokenType::Variable => parser.parse_variable_or_filter(
+        ForKind::Variable => parser.parse_variable_or_filter(
             expression_content,
             expression_token.at,
             expression_token.at.0,
@@ -1511,10 +1503,10 @@ impl<'t, 'py> Parser<'t, 'py> {
     pub fn parse(&mut self) -> Result<Vec<Node>, PyParseError> {
         let mut nodes = Vec::new();
         while let Some(token) = self.lexer.next() {
-            let node = match token.token_type {
-                TokenType::Text => Node::Text(Text::new(token.at)),
-                TokenType::Comment => continue,
-                TokenType::Variable => {
+            let node = match token.kind {
+                TokenKind::Text => Node::Text(Text::new(token.at)),
+                TokenKind::Comment => continue,
+                TokenKind::Variable => {
                     if self.first_tag.is_none() {
                         self.first_tag = Some(token.at);
                     }
@@ -1525,7 +1517,7 @@ impl<'t, 'py> Parser<'t, 'py> {
                     )?
                     .into()
                 }
-                TokenType::Tag => match self.parse_tag(token.content(self.template), token.at)? {
+                TokenKind::Tag => match self.parse_tag(token.content(self.template), token.at)? {
                     Either::Left(node) => {
                         if self.first_tag.is_none() {
                             self.first_tag = Some(token.at);
@@ -1554,17 +1546,17 @@ impl<'t, 'py> Parser<'t, 'py> {
     ) -> Result<(Vec<Node>, EndTag), PyParseError> {
         let mut nodes = Vec::new();
         while let Some(token) = self.lexer.next() {
-            let node = match token.token_type {
-                TokenType::Text => Node::Text(Text::new(token.at)),
-                TokenType::Comment => continue,
-                TokenType::Variable => self
+            let node = match token.kind {
+                TokenKind::Text => Node::Text(Text::new(token.at)),
+                TokenKind::Comment => continue,
+                TokenKind::Variable => self
                     .parse_variable_or_filter(
                         token.content(self.template),
                         token.at,
                         token.trimmed_at().0,
                     )?
                     .into(),
-                TokenType::Tag => match self.parse_tag(token.content(self.template), token.at)? {
+                TokenKind::Tag => match self.parse_tag(token.content(self.template), token.at)? {
                     Either::Left(node) => node,
                     Either::Right(end_tag) => {
                         if until.contains(&end_tag.end) {
@@ -1650,14 +1642,14 @@ impl<'t, 'py> Parser<'t, 'py> {
         at: At,
         start: usize,
     ) -> Result<TagElement, ParseError> {
-        let Some((variable_token, at, filter_lexer)) = lex_variable_or_filter(variable, start)?
+        let Some((variable_kind, at, filter_lexer)) = lex_variable_or_filter(variable, start)?
         else {
             return Err(ParseError::EmptyVariable { at: at.into() });
         };
-        let mut var = match variable_token {
-            VariableToken::Variable => TagElement::Variable(self.parse_variable(at)?),
-            VariableToken::Int(n) => TagElement::Int(n),
-            VariableToken::Float(f) => TagElement::Float(f),
+        let mut var = match variable_kind {
+            VariableKind::Variable => TagElement::Variable(self.parse_variable(at)?),
+            VariableKind::Int(n) => TagElement::Int(n),
+            VariableKind::Float(f) => TagElement::Float(f),
         };
         for filter_token in filter_lexer {
             let filter_token = filter_token?;
@@ -1687,15 +1679,15 @@ impl<'t, 'py> Parser<'t, 'py> {
         };
 
         let second = match lexer.next() {
-            None => match first.token_type {
-                LoremTokenType::Method(method) => {
+            None => match first.kind {
+                LoremKind::Method(method) => {
                     return Ok(Lorem {
                         count: TagElement::Int(1.into()),
                         method,
                         common: true,
                     });
                 }
-                LoremTokenType::Count(token) => {
+                LoremKind::Count(token) => {
                     let count = token.parse(self)?;
                     return Ok(Lorem {
                         count,
@@ -1703,7 +1695,7 @@ impl<'t, 'py> Parser<'t, 'py> {
                         common: true,
                     });
                 }
-                LoremTokenType::Random => {
+                LoremKind::Random => {
                     return Ok(Lorem {
                         count: TagElement::Int(1.into()),
                         method: LoremMethod::Blocks,
@@ -1717,22 +1709,22 @@ impl<'t, 'py> Parser<'t, 'py> {
         let count =
             self.parse_variable_or_filter(self.template.content(first.at), first.at, first.at.0)?;
         let third = match lexer.next() {
-            None => match second.token_type {
-                LoremTokenType::Method(method) => {
+            None => match second.kind {
+                LoremKind::Method(method) => {
                     return Ok(Lorem {
                         count,
                         method,
                         common: true,
                     });
                 }
-                LoremTokenType::Random => {
+                LoremKind::Random => {
                     return Ok(Lorem {
                         count,
                         method: LoremMethod::Blocks,
                         common: false,
                     });
                 }
-                LoremTokenType::Count(_) => {
+                LoremKind::Count(_) => {
                     unreachable!("Count in second position should already have errored")
                 }
             },
@@ -1746,8 +1738,8 @@ impl<'t, 'py> Parser<'t, 'py> {
             )
         }
 
-        match (second.token_type, third.token_type) {
-            (LoremTokenType::Method(method), LoremTokenType::Random) => Ok(Lorem {
+        match (second.kind, third.kind) {
+            (LoremKind::Method(method), LoremKind::Random) => Ok(Lorem {
                 count,
                 method,
                 common: false,
@@ -1758,7 +1750,7 @@ impl<'t, 'py> Parser<'t, 'py> {
 
     fn parse_comment(&mut self, at: At, _parts: TagParts) -> Result<Comment, PyParseError> {
         for token in self.lexer.by_ref() {
-            if token.token_type == TokenType::Tag
+            if token.kind == TokenKind::Tag
                 && python_compat::trim(token.content(self.template)) == "endcomment"
             {
                 return Ok(Comment);
@@ -1831,7 +1823,7 @@ impl<'t, 'py> Parser<'t, 'py> {
         let tokens = match tokens.as_slice() {
             [] => return Err(ParseError::MissingCycleArguments { at: at.into() }),
 
-            [reference] if reference.token_type == TagElementTokenType::Variable => {
+            [reference] if reference.kind == TagElementKind::Variable => {
                 let name_text = self.template.content(reference.at);
 
                 return self.named_cycles.get(name_text).cloned().ok_or_else(|| {
@@ -1924,7 +1916,7 @@ impl<'t, 'py> Parser<'t, 'py> {
             }),
             "block" => Either::Left(self.parse_block(at, tag.parts)?),
             "endblock" => {
-                let token = lex_block(self.template, tag.parts, BlockType::End)
+                let token = lex_block(self.template, tag.parts, BlockKind::End)
                     .map_err(ParseError::from)?;
                 let name = token.map(|token| self.template.content(token.at).to_string());
                 Either::Right(EndTag {
@@ -2455,7 +2447,7 @@ impl<'t, 'py> Parser<'t, 'py> {
     }
 
     fn parse_block(&mut self, at: At, parts: TagParts) -> Result<Node, PyParseError> {
-        let token = lex_block(self.template, parts, BlockType::Start).map_err(ParseError::from)?;
+        let token = lex_block(self.template, parts, BlockKind::Start).map_err(ParseError::from)?;
         let Some(token) = token else {
             return Err(ParseError::MissingBlockName { at: at.into() }.into());
         };

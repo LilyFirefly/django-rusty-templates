@@ -61,7 +61,7 @@ impl<'t> TemplateContent<'t> for FilterToken {
 }
 
 #[derive(Debug, PartialEq)]
-pub enum VariableToken {
+pub enum VariableKind {
     Variable,
     Int(BigInt),
     Float(f64),
@@ -97,7 +97,7 @@ pub enum VariableLexerError {
 pub fn lex_variable_or_filter(
     variable: &str,
     start: usize,
-) -> Result<Option<(VariableToken, At, FilterLexer<'_>)>, VariableLexerError> {
+) -> Result<Option<(VariableKind, At, FilterLexer<'_>)>, VariableLexerError> {
     let rest = trim_start(variable);
     if rest.is_empty() {
         return Ok(None);
@@ -114,20 +114,20 @@ pub fn lex_variable_or_filter(
     let end = content.len();
     let at = (start, end);
 
-    let token_type;
+    let kind;
     if let Ok(num) = content.parse::<BigInt>() {
-        token_type = VariableToken::Int(num);
+        kind = VariableKind::Int(num);
     } else if let Ok(num) = content.parse::<f64>()
         && num.is_finite()
     {
-        token_type = VariableToken::Float(num);
+        kind = VariableKind::Float(num);
     } else {
         check_variable_attrs(content, start)?;
-        token_type = VariableToken::Variable;
+        kind = VariableKind::Variable;
     }
 
     Ok(Some((
-        token_type,
+        kind,
         at,
         FilterLexer::new(&rest[end..], start + end)?,
     )))
@@ -388,7 +388,7 @@ mod tests {
         let (token, at, lexer) = lex_variable_or_filter(variable, START_TAG_LEN)
             .unwrap()
             .unwrap();
-        assert_eq!(token, VariableToken::Variable);
+        assert_eq!(token, VariableKind::Variable);
         assert_eq!(at, (3, 7));
         assert_eq!(TemplateString(template).content(at), "foo.bar");
         let tokens: Vec<_> = lexer.collect();
@@ -402,7 +402,7 @@ mod tests {
         let (token, at, lexer) = lex_variable_or_filter(variable, START_TAG_LEN)
             .unwrap()
             .unwrap();
-        assert_eq!(token, VariableToken::Int(1.into()));
+        assert_eq!(token, VariableKind::Int(1.into()));
         assert_eq!(TemplateString(template).content(at), "1");
         let tokens: Vec<_> = lexer.collect();
         assert_eq!(tokens, vec![]);
@@ -415,7 +415,7 @@ mod tests {
         let (token, at, lexer) = lex_variable_or_filter(variable, START_TAG_LEN)
             .unwrap()
             .unwrap();
-        assert_eq!(token, VariableToken::Int((-1).into()));
+        assert_eq!(token, VariableKind::Int((-1).into()));
         assert_eq!(TemplateString(template).content(at), "-1");
         let tokens: Vec<_> = lexer.collect();
         assert_eq!(tokens, vec![]);
@@ -448,7 +448,7 @@ mod tests {
         let (token, at, lexer) = lex_variable_or_filter(variable, START_TAG_LEN)
             .unwrap()
             .unwrap();
-        assert_eq!(token, VariableToken::Variable);
+        assert_eq!(token, VariableKind::Variable);
         assert_eq!(at, (3, 5));
         assert_eq!(TemplateString(template).content(at), "foo.1");
         let tokens: Vec<_> = lexer.collect();

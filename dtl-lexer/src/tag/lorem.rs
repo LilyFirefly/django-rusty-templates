@@ -13,7 +13,7 @@ pub enum LoremMethod {
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
-pub enum LoremTokenType {
+pub enum LoremKind {
     Count(TagElementToken),
     Method(LoremMethod),
     Random,
@@ -22,7 +22,7 @@ pub enum LoremTokenType {
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct LoremToken {
     pub at: At,
-    pub token_type: LoremTokenType,
+    pub kind: LoremKind,
 }
 
 pub struct LoremLexer<'t> {
@@ -44,7 +44,7 @@ impl<'t> LoremLexer<'t> {
         }
     }
 
-    fn check_method(&mut self, method: LoremMethod, at: At) -> Result<LoremTokenType, LoremError> {
+    fn check_method(&mut self, method: LoremMethod, at: At) -> Result<LoremKind, LoremError> {
         if let Some(random_at) = self.seen_random {
             match self.seen_count {
                 Some(_) => {
@@ -69,10 +69,10 @@ impl<'t> LoremLexer<'t> {
             }
         }
         self.seen_method = Some(at);
-        Ok(LoremTokenType::Method(method))
+        Ok(LoremKind::Method(method))
     }
 
-    fn check_random(&mut self, at: At) -> Result<LoremTokenType, LoremError> {
+    fn check_random(&mut self, at: At) -> Result<LoremKind, LoremError> {
         if let Some(random_at) = self.seen_random {
             match self.seen_count {
                 Some(_) => {
@@ -85,14 +85,14 @@ impl<'t> LoremLexer<'t> {
             }
         }
         self.seen_random = Some(at);
-        Ok(LoremTokenType::Random)
+        Ok(LoremKind::Random)
     }
 
     fn check_count(
         &mut self,
         count_at: At,
         token: TagElementToken,
-    ) -> Result<LoremTokenType, LoremError> {
+    ) -> Result<LoremKind, LoremError> {
         if let Some(first_count_at) = self.seen_count {
             return Err(LoremError::DuplicateCount {
                 first: first_count_at.into(),
@@ -115,7 +115,7 @@ impl<'t> LoremLexer<'t> {
         }
 
         self.seen_count = Some(count_at);
-        Ok(LoremTokenType::Count(token))
+        Ok(LoremKind::Count(token))
     }
 }
 
@@ -129,14 +129,14 @@ impl Iterator for LoremLexer<'_> {
         };
 
         let at = token.at;
-        let token_type = match self.template.content(at) {
+        let kind = match self.template.content(at) {
             "w" => self.check_method(LoremMethod::Words, at),
             "p" => self.check_method(LoremMethod::Paragraphs, at),
             "b" => self.check_method(LoremMethod::Blocks, at),
             "random" => self.check_random(at),
             _ => self.check_count(at, token),
         };
-        Some(token_type.map(|token_type| LoremToken { at, token_type }))
+        Some(kind.map(|kind| LoremToken { at, kind }))
     }
 }
 

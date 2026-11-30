@@ -1,6 +1,6 @@
 use crate::common::LexerError;
 use crate::tag::TagParts;
-use crate::tag::common::{TagElementLexer, TagElementTokenType};
+use crate::tag::common::{TagElementKind, TagElementLexer};
 use crate::types::TemplateString;
 use miette::{Diagnostic, SourceSpan};
 use thiserror::Error;
@@ -46,7 +46,7 @@ pub fn lex_templatetag(
 
     let content = template.content(token.at);
 
-    if token.token_type != TagElementTokenType::Variable {
+    if token.kind != TagElementKind::Variable {
         return Err(TemplateTagError::InvalidArgument {
             argument: content.to_string(),
             at: token.at.into(),

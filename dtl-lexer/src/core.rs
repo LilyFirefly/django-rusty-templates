@@ -9,7 +9,7 @@ enum EndTag {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum TokenType {
+pub enum TokenKind {
     Text,
     Variable,
     Tag,
@@ -18,7 +18,7 @@ pub enum TokenType {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Token {
-    pub token_type: TokenType,
+    pub kind: TokenKind,
     pub at: At,
 }
 
@@ -26,35 +26,35 @@ impl Token {
     fn text(at: At) -> Self {
         Self {
             at,
-            token_type: TokenType::Text,
+            kind: TokenKind::Text,
         }
     }
 
     fn variable(at: At) -> Self {
         Self {
             at,
-            token_type: TokenType::Variable,
+            kind: TokenKind::Variable,
         }
     }
 
     fn tag(at: At) -> Self {
         Self {
             at,
-            token_type: TokenType::Tag,
+            kind: TokenKind::Tag,
         }
     }
 
     fn comment(at: At) -> Self {
         Self {
             at,
-            token_type: TokenType::Comment,
+            kind: TokenKind::Comment,
         }
     }
 }
 
 impl DelimitedToken for Token {
     fn trimmed_at(&self) -> At {
-        if matches!(self.token_type, TokenType::Text) {
+        if matches!(self.kind, TokenKind::Text) {
             self.at
         } else {
             let (start, len) = self.at;
@@ -189,7 +189,7 @@ impl Iterator for Lexer<'_> {
                 Some("{%") => {
                     let tag = self.lex_tag(EndTag::Tag);
                     if let Token {
-                        token_type: TokenType::Tag,
+                        kind: TokenKind::Tag,
                         ..
                     } = tag
                     {
@@ -540,15 +540,15 @@ mod proptests {
     // A tag is an opener, then its first closer on the same line.
     fn tag_at(template: &str, start: usize) -> Option<Token> {
         let line = template.get(start..)?.split('\n').next()?;
-        let (token_type, closer) = match line.get(..START_TAG_LEN)? {
-            "{%" => (TokenType::Tag, "%}"),
-            "{{" => (TokenType::Variable, "}}"),
-            "{#" => (TokenType::Comment, "#}"),
+        let (kind, closer) = match line.get(..START_TAG_LEN)? {
+            "{%" => (TokenKind::Tag, "%}"),
+            "{{" => (TokenKind::Variable, "}}"),
+            "{#" => (TokenKind::Comment, "#}"),
             _ => return None,
         };
         let content_len = line[START_TAG_LEN..].find(closer)?;
         let at = (start, START_TAG_LEN + content_len + END_TAG_LEN);
-        Some(Token { token_type, at })
+        Some(Token { kind, at })
     }
 
     proptest! {
@@ -572,7 +572,7 @@ mod proptests {
         #[test]
         fn non_text_token_is_the_tag_at_its_start(template in arb_template()) {
             for token in lex(&template) {
-                if token.token_type != TokenType::Text {
+                if token.kind != TokenKind::Text {
                     prop_assert_eq!(tag_at(&template, token.at.0), Some(token));
                 }
             }
@@ -582,10 +582,10 @@ mod proptests {
         fn no_tag_starts_inside_a_text_token_outside_verbatim(template in arb_template()) {
             let mut in_verbatim = false;
             for token in lex(&template) {
-                if token.token_type == TokenType::Tag {
+                if token.kind == TokenKind::Tag {
                     let content = token.content(template.as_str().into()).trim();
                     in_verbatim = content == "verbatim" || content.starts_with("verbatim ");
-                } else if !in_verbatim && token.token_type == TokenType::Text {
+                } else if !in_verbatim && token.kind == TokenKind::Text {
                     let (start, len) = token.at;
                     for at in start..start + len {
                         prop_assert_eq!(tag_at(&template, at), None);
