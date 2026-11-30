@@ -70,9 +70,11 @@ fn lookup<'py>(variable: &Bound<'py, PyAny>, part: &str) -> PyResult<Option<Boun
             || err.is_instance_of::<PyValueError>(py)
             || err.is_instance_of::<PyIndexError>(py)
     };
-    match variable.get_item(part) {
-        Err(err) if is_item_error(&err) => {}
-        result => return result.map(Some),
+    if variable.get_type().hasattr(intern!(py, "__getitem__"))? {
+        match variable.get_item(part) {
+            Err(err) if is_item_error(&err) => {}
+            result => return result.map(Some),
+        }
     }
     match variable.getattr(part) {
         Err(err) if is_attribute_error(&err) && !variable.dir()?.contains(part)? => {}

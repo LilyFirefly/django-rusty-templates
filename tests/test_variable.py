@@ -343,3 +343,18 @@ def test_render_lookup_exception_propagates(
         django_message=django_message,
         rusty_message=rusty_message,
     )
+
+
+class ClassGetItem:
+    do_not_call_in_templates = True
+    attr = "attribute"
+
+    def __class_getitem__(cls, key):
+        return "class item"
+
+
+def test_render_class_getitem_is_not_an_item_lookup(assert_render):
+    template = "{{ cls.attr }}"
+    assert_render(
+        template=template, context={"cls": ClassGetItem}, expected="attribute"
+    )
