@@ -382,10 +382,14 @@ impl ResolveFilter for CenterFilter {
         _failures: ResolveFailures,
         string_if_invalid: StringIfInvalid<'t>,
     ) -> ResolveResult<'t, 'py> {
-        let ResolveContent::Content(content) = variable else {
-            return Ok(ResolveContent::Content("".as_content()));
+        let content = match variable {
+            ResolveContent::Content(content) => content.resolve_string(py, template, context)?,
+            // Django centers an unset `string_if_invalid`.
+            ResolveContent::Missing(_) if !string_if_invalid.is_set() => {
+                ContentString::String("".into())
+            }
+            missing @ ResolveContent::Missing(_) => return Ok(missing),
         };
-        let content = content.resolve_string(py, template, context)?;
         let arg = self
             .argument
             .resolve(
@@ -1807,7 +1811,7 @@ mod tests {
                 .py_render(py, Some(context.into_any()), None)
                 .unwrap();
 
-            assert_eq!(result, "");
+            assert_eq!(result, " ".repeat(11));
         });
     }
 

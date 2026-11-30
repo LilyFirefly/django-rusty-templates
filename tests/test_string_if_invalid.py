@@ -20,6 +20,10 @@ from .conftest import locmem_config
         ),
         ("{{ missing|capfirst }}", "invalid", "invalid", {}),
         ("{{ missing|capfirst }}", "%s", "missing", {}),
+        ("[{{ missing|center:3 }}]", "", "[   ]", {}),
+        ("{{ missing|center:3 }}", "INVALID", "INVALID", {}),
+        ("{{ missing|center:9 }}", "INVALID", "INVALID", {}),
+        ("{{ missing|center:3 }}", "%s", "missing", {}),
         (
             "{% autoescape off %}{{ missing|escape }}{% endautoescape %}",
             "<invalid>",
