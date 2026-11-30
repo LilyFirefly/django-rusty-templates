@@ -1,3 +1,5 @@
+from types import GenericAlias
+
 import pytest
 from django.template.base import VariableDoesNotExist
 from inline_snapshot import snapshot
@@ -387,9 +389,7 @@ def test_render_lookup_exception_propagates(
 class ClassGetItem:
     do_not_call_in_templates = True
     attr = "attribute"
-
-    def __class_getitem__(cls, key):
-        return "class item"
+    __class_getitem__ = classmethod(GenericAlias)
 
 
 def test_render_class_getitem_is_not_an_item_lookup(assert_render):

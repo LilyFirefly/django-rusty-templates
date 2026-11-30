@@ -171,6 +171,23 @@ def test_render_url_view_name_error(assert_render_error):
     )
 
 
+def test_render_url_view_name_exception(assert_render_error):
+    assert_render_error(
+        template="{% url view_name %}",
+        context={"view_name": lambda: 1 / 0},
+        exception=ZeroDivisionError,
+        django_message=snapshot("division by zero"),
+        rusty_message=snapshot("""\
+  × division by zero
+   ╭────
+ 1 │ {% url view_name %}
+   ·        ────┬────
+   ·            ╰── here
+   ╰────
+"""),
+    )
+
+
 def test_render_url_invalid_keyword(assert_parse_error):
     template = "{% url foo= %}"
     django_message = snapshot("Could not parse the remainder: '=' from 'foo='")

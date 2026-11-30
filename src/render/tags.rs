@@ -76,33 +76,28 @@ impl Resolve for Url {
         failures: ResolveFailures,
         string_if_invalid: StringIfInvalid<'t>,
     ) -> ResolveResult<'t, 'py> {
+        let is_variable = matches!(self.view_name, TagElement::Variable(_));
         let mut lookup_failure = None;
-        let view_name = match &self.view_name {
+        let view_name = match self.view_name.resolve(
+            py,
+            template,
+            template_name,
+            context,
             // Raise to keep the failed lookup for annotating `NoReverseMatch`.
-            TagElement::Variable(variable) => match variable.resolve(
-                py,
-                template,
-                template_name,
-                context,
-                ResolveFailures::Raise,
-                string_if_invalid,
-            ) {
-                Err(PyRenderError::RenderError(RenderError::VariableDoesNotExist(failure))) => {
-                    lookup_failure = Some(failure);
-                    "".as_content()
-                }
-                view_name => view_name?.into_content(),
+            if is_variable {
+                ResolveFailures::Raise
+            } else {
+                failures
             },
-            view_name => view_name
-                .resolve(
-                    py,
-                    template,
-                    template_name,
-                    context,
-                    failures,
-                    string_if_invalid,
-                )?
-                .into_content(),
+            string_if_invalid,
+        ) {
+            Err(PyRenderError::RenderError(RenderError::VariableDoesNotExist(failure)))
+                if is_variable =>
+            {
+                lookup_failure = Some(failure);
+                "".as_content()
+            }
+            view_name => view_name?.into_content(),
         };
         let reverse = REVERSE.import(py, "django.urls", "reverse")?;
 
