@@ -1,3 +1,6 @@
+from types import GenericAlias
+
+import pytest
 from django.template.base import VariableDoesNotExist
 from inline_snapshot import snapshot
 
@@ -48,6 +51,11 @@ def test_render_attribute_int_not_subscriptable(assert_render_error):
    ╰────
 """),
     )
+
+
+def test_render_missing_attribute(assert_render):
+    template = "{{ foo.bar }}"
+    assert_render(template=template, context={"foo": None}, expected="")
 
 
 def test_render_variable_hyphen(assert_parse_error):
@@ -254,3 +262,138 @@ def test_render_variable_after_unclosed_tag(assert_render):
 def test_render_overlapping_delimiters(assert_render):
     template = "{%} {#} {{}"
     assert_render(template=template, context={}, expected="{%} {#} {{}")
+
+
+class SilentError(Exception):
+    silent_variable_failure = True
+
+
+class Lookups:
+    def __getitem__(self, key):
+        if key == "silent_key":
+            raise SilentError
+        if key in ("noisy_key", 0):
+            raise RuntimeError("noisy item")
+        raise KeyError(key)
+
+    @property
+    def attribute_error(self):
+        raise AttributeError("noisy property")
+
+    def silent_method(self):
+        raise SilentError
+
+
+@pytest.mark.parametrize(
+    "template", ["{{ foo.silent_key }}", "{{ foo.silent_method }}"]
+)
+def test_render_silent_variable_failure(assert_render, template):
+    assert_render(template=template, context={"foo": Lookups()}, expected="")
+
+
+@pytest.mark.parametrize(
+    "template,exception,django_message,rusty_message",
+    [
+        (
+            "{{ foo.noisy_key }}",
+            RuntimeError,
+            snapshot("noisy item"),
+            snapshot("""\
+  × noisy item
+   ╭────
+ 1 │ {{ foo.noisy_key }}
+   ·        ────┬────
+   ·            ╰── here
+   ╰────
+"""),
+        ),
+        (
+            "{{ foo.noisy_key.extra }}",
+            RuntimeError,
+            snapshot("noisy item"),
+            snapshot("""\
+  × noisy item
+   ╭────
+ 1 │ {{ foo.noisy_key.extra }}
+   ·        ────┬────
+   ·            ╰── here
+   ╰────
+"""),
+        ),
+        (
+            "{{ foo.0 }}",
+            RuntimeError,
+            snapshot("noisy item"),
+            snapshot("""\
+  × noisy item
+   ╭────
+ 1 │ {{ foo.0 }}
+   ·        ┬
+   ·        ╰── here
+   ╰────
+"""),
+        ),
+        (
+            "{{ foo.0.extra }}",
+            RuntimeError,
+            snapshot("noisy item"),
+            snapshot("""\
+  × noisy item
+   ╭────
+ 1 │ {{ foo.0.extra }}
+   ·        ┬
+   ·        ╰── here
+   ╰────
+"""),
+        ),
+        (
+            "{{ foo.attribute_error }}",
+            AttributeError,
+            snapshot("noisy property"),
+            snapshot("""\
+  × noisy property
+   ╭────
+ 1 │ {{ foo.attribute_error }}
+   ·        ───────┬───────
+   ·               ╰── here
+   ╰────
+"""),
+        ),
+        (
+            "{{ foo.attribute_error.extra }}",
+            AttributeError,
+            snapshot("noisy property"),
+            snapshot("""\
+  × noisy property
+   ╭────
+ 1 │ {{ foo.attribute_error.extra }}
+   ·        ───────┬───────
+   ·               ╰── here
+   ╰────
+"""),
+        ),
+    ],
+)
+def test_render_lookup_exception_propagates(
+    assert_render_error, template, exception, django_message, rusty_message
+):
+    assert_render_error(
+        template=template,
+        context={"foo": Lookups()},
+        exception=exception,
+        django_message=django_message,
+        rusty_message=rusty_message,
+    )
+
+
+class ClassGetItem:
+    do_not_call_in_templates = True
+    attr = "attribute"
+    __class_getitem__ = classmethod(GenericAlias)
+
+
+def test_render_class_getitem_is_not_an_item_lookup(assert_render):
+    template = "{{ cls.attr }}"
+    assert_render(
+        template=template, context={"cls": ClassGetItem}, expected="attribute"
+    )
