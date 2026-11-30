@@ -59,6 +59,8 @@ You can also run the Rust tests:
 $ cargo test --workspace
 ```
 
+Running `just rust-test` does it for you and points the loader at your Python's shared `libpython`.
+
 If you get an `ImportError` from python, you may need to set the `PYTHONPATH` environment variable:
 
 ```bash
