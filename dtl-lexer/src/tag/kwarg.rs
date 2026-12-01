@@ -8,23 +8,23 @@ use crate::common::{
 };
 use crate::python_compat::{NextChar, is_whitespace, trim_start};
 use crate::tag::TagParts;
-use crate::tag::common::TagElementTokenType;
+use crate::tag::common::TagElementKind;
 use crate::types::{At, TemplateString};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TagElementKwargToken {
     pub at: At,
-    pub token_type: TagElementTokenType,
+    pub kind: TagElementKind,
     pub kwarg: Option<At>,
 }
 
 impl TagElementKwargToken {
     pub fn content_at(&self) -> At {
-        match self.token_type {
-            TagElementTokenType::Variable => self.at,
-            TagElementTokenType::Numeric => self.at,
-            TagElementTokenType::Text => text_content_at(self.at),
-            TagElementTokenType::TranslatedText => translated_text_content_at(self.at),
+        match self.kind {
+            TagElementKind::Variable => self.at,
+            TagElementKind::Numeric => self.at,
+            TagElementKind::Text => text_content_at(self.at),
+            TagElementKind::TranslatedText => translated_text_content_at(self.at),
         }
     }
 
@@ -75,7 +75,7 @@ impl<'t> TagElementKwargLexer<'t> {
         self.byte = byte;
         TagElementKwargToken {
             at,
-            token_type: TagElementTokenType::Numeric,
+            kind: TagElementKind::Numeric,
             kwarg,
         }
     }
@@ -91,7 +91,7 @@ impl<'t> TagElementKwargLexer<'t> {
                 self.rest = rest;
                 self.byte = byte;
                 Ok(TagElementKwargToken {
-                    token_type: TagElementTokenType::Text,
+                    kind: TagElementKind::Text,
                     at,
                     kwarg,
                 })
@@ -113,7 +113,7 @@ impl<'t> TagElementKwargLexer<'t> {
                 self.rest = rest;
                 self.byte = byte;
                 Ok(TagElementKwargToken {
-                    token_type: TagElementTokenType::TranslatedText,
+                    kind: TagElementKind::TranslatedText,
                     at,
                     kwarg,
                 })
@@ -142,7 +142,7 @@ impl<'t> TagElementKwargLexer<'t> {
         self.rest = rest;
         self.byte = byte;
         TagElementKwargToken {
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
             at,
             kwarg,
         }
@@ -221,7 +221,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (7, 5),
-            token_type: TagElementTokenType::Text,
+            kind: TagElementKind::Text,
             kwarg: None,
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -235,7 +235,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (7, 5),
-            token_type: TagElementTokenType::Text,
+            kind: TagElementKind::Text,
             kwarg: None,
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -261,7 +261,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (7, 3),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
             kwarg: None,
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -275,7 +275,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (7, 18),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
             kwarg: None,
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -289,7 +289,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (7, 19),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
             kwarg: None,
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -303,7 +303,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (7, 19),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
             kwarg: None,
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -317,7 +317,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (7, 22),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
             kwarg: None,
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -331,7 +331,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (7, 4),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
             kwarg: None,
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -345,7 +345,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (7, 8),
-            token_type: TagElementTokenType::TranslatedText,
+            kind: TagElementKind::TranslatedText,
             kwarg: None,
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -371,7 +371,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (7, 1),
-            token_type: TagElementTokenType::Numeric,
+            kind: TagElementKind::Numeric,
             kwarg: None,
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -385,7 +385,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (12, 5),
-            token_type: TagElementTokenType::Text,
+            kind: TagElementKind::Text,
             kwarg: Some((7, 4)),
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -399,7 +399,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (12, 5),
-            token_type: TagElementTokenType::Text,
+            kind: TagElementKind::Text,
             kwarg: Some((7, 4)),
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -413,7 +413,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (12, 3),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
             kwarg: Some((7, 4)),
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -427,7 +427,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (12, 4),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
             kwarg: Some((7, 4)),
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -441,7 +441,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (12, 8),
-            token_type: TagElementTokenType::TranslatedText,
+            kind: TagElementKind::TranslatedText,
             kwarg: Some((7, 4)),
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -455,7 +455,7 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let name = TagElementKwargToken {
             at: (12, 1),
-            token_type: TagElementTokenType::Numeric,
+            kind: TagElementKind::Numeric,
             kwarg: Some((7, 4)),
         };
         assert_eq!(tokens, vec![Ok(name)]);
@@ -469,12 +469,12 @@ mod tests {
         let tokens: Vec<_> = lexer.collect();
         let home = TagElementKwargToken {
             at: (7, 6),
-            token_type: TagElementTokenType::Text,
+            kind: TagElementKind::Text,
             kwarg: None,
         };
         let next = TagElementKwargToken {
             at: (14, 4),
-            token_type: TagElementTokenType::Variable,
+            kind: TagElementKind::Variable,
             kwarg: None,
         };
         assert_eq!(tokens, vec![Ok(home), Ok(next)]);

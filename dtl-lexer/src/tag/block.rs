@@ -20,12 +20,12 @@ pub enum BlockLexerError {
     },
 }
 
-pub enum BlockType {
+pub enum BlockKind {
     Start,
     End,
 }
 
-impl BlockType {
+impl BlockKind {
     fn name(&self) -> &'static str {
         match self {
             Self::Start => "block",
@@ -37,7 +37,7 @@ impl BlockType {
 pub fn lex_block(
     template: TemplateString,
     parts: TagParts,
-    block_type: BlockType,
+    kind: BlockKind,
 ) -> Result<Option<BlockToken>, BlockLexerError> {
     let rest = template.content(parts.at);
     if rest.is_empty() {
@@ -55,7 +55,7 @@ pub fn lex_block(
         let at = (parts.at.0 + len + next, rest.len());
         Err(BlockLexerError::UnexpectedArguments {
             at: at.into(),
-            name: block_type.name(),
+            name: kind.name(),
         })
     }
 }

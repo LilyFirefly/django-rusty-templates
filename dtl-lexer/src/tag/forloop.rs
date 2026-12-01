@@ -53,7 +53,7 @@ pub enum ForLexerInError {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum ForTokenType {
+pub enum ForKind {
     Numeric,
     Text,
     TranslatedText,
@@ -74,16 +74,16 @@ impl<'t> TemplateContent<'t> for ForVariableNameToken {
 #[derive(Debug, PartialEq, Eq)]
 pub struct ForVariableToken {
     pub at: At,
-    pub token_type: ForTokenType,
+    pub kind: ForKind,
 }
 
 impl<'t> TemplateContent<'t> for ForVariableToken {
     fn content(&self, template: TemplateString<'t>) -> &'t str {
-        match self.token_type {
-            ForTokenType::Numeric => template.content(self.at),
-            ForTokenType::Text => template.content(text_content_at(self.at)),
-            ForTokenType::TranslatedText => template.content(translated_text_content_at(self.at)),
-            ForTokenType::Variable => template.content(self.at),
+        match self.kind {
+            ForKind::Numeric => template.content(self.at),
+            ForKind::Text => template.content(text_content_at(self.at)),
+            ForKind::TranslatedText => template.content(translated_text_content_at(self.at)),
+            ForKind::Variable => template.content(self.at),
         }
     }
 }
@@ -139,7 +139,7 @@ impl<'t> ForLexer<'t> {
         self.rest = rest;
         self.byte = byte;
         ForVariableToken {
-            token_type: ForTokenType::Variable,
+            kind: ForKind::Variable,
             at,
         }
     }
@@ -150,7 +150,7 @@ impl<'t> ForLexer<'t> {
         self.byte = byte;
         ForVariableToken {
             at,
-            token_type: ForTokenType::Numeric,
+            kind: ForKind::Numeric,
         }
     }
 
@@ -163,7 +163,7 @@ impl<'t> ForLexer<'t> {
         self.rest = rest;
         self.byte = byte;
         Ok(ForVariableToken {
-            token_type: ForTokenType::Text,
+            kind: ForKind::Text,
             at,
         })
     }
@@ -176,7 +176,7 @@ impl<'t> ForLexer<'t> {
         self.rest = rest;
         self.byte = byte;
         Ok(ForVariableToken {
-            token_type: ForTokenType::TranslatedText,
+            kind: ForKind::TranslatedText,
             at,
         })
     }
@@ -315,7 +315,7 @@ mod tests {
         let foo = ForVariableNameToken { at: (7, 3) };
         let bar = ForVariableToken {
             at: (14, 3),
-            token_type: ForTokenType::Variable,
+            kind: ForKind::Variable,
         };
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), foo);
         lexer.lex_in().unwrap();
@@ -332,7 +332,7 @@ mod tests {
         let foo = ForVariableNameToken { at: (7, 3) };
         let bar = ForVariableToken {
             at: (14, 5),
-            token_type: ForTokenType::Text,
+            kind: ForKind::Text,
         };
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), foo);
         lexer.lex_in().unwrap();
@@ -349,7 +349,7 @@ mod tests {
         let foo = ForVariableNameToken { at: (7, 3) };
         let bar = ForVariableToken {
             at: (14, 5),
-            token_type: ForTokenType::Text,
+            kind: ForKind::Text,
         };
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), foo);
         lexer.lex_in().unwrap();
@@ -366,7 +366,7 @@ mod tests {
         let foo = ForVariableNameToken { at: (7, 3) };
         let bar = ForVariableToken {
             at: (14, 8),
-            token_type: ForTokenType::TranslatedText,
+            kind: ForKind::TranslatedText,
         };
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), foo);
         lexer.lex_in().unwrap();
@@ -383,7 +383,7 @@ mod tests {
         let foo = ForVariableNameToken { at: (7, 3) };
         let bar = ForVariableToken {
             at: (14, 4),
-            token_type: ForTokenType::Variable,
+            kind: ForKind::Variable,
         };
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), foo);
         lexer.lex_in().unwrap();
@@ -400,7 +400,7 @@ mod tests {
         let foo = ForVariableNameToken { at: (7, 3) };
         let bar = ForVariableToken {
             at: (14, 3),
-            token_type: ForTokenType::Numeric,
+            kind: ForKind::Numeric,
         };
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), foo);
         lexer.lex_in().unwrap();
@@ -418,7 +418,7 @@ mod tests {
         let bar = ForVariableNameToken { at: (12, 3) };
         let spam = ForVariableToken {
             at: (19, 4),
-            token_type: ForTokenType::Variable,
+            kind: ForKind::Variable,
         };
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), foo);
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), bar);
@@ -437,7 +437,7 @@ mod tests {
         let bar = ForVariableNameToken { at: (11, 3) };
         let spam = ForVariableToken {
             at: (18, 4),
-            token_type: ForTokenType::Variable,
+            kind: ForKind::Variable,
         };
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), foo);
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), bar);
@@ -455,7 +455,7 @@ mod tests {
         let foo = ForVariableNameToken { at: (7, 3) };
         let spam = ForVariableToken {
             at: (14, 7),
-            token_type: ForTokenType::Text,
+            kind: ForKind::Text,
         };
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), foo);
         lexer.lex_in().unwrap();
@@ -472,7 +472,7 @@ mod tests {
         let foo = ForVariableNameToken { at: (7, 3) };
         let bar = ForVariableToken {
             at: (14, 3),
-            token_type: ForTokenType::Variable,
+            kind: ForKind::Variable,
         };
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), foo);
         lexer.lex_in().unwrap();
@@ -501,7 +501,7 @@ mod tests {
         let foo = ForVariableNameToken { at: (7, 3) };
         let bar = ForVariableToken {
             at: (14, 3),
-            token_type: ForTokenType::Variable,
+            kind: ForKind::Variable,
         };
         let unexpected = ForLexerError::UnexpectedExpression { at: (18, 7).into() };
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), foo);
@@ -519,7 +519,7 @@ mod tests {
         let foo = ForVariableNameToken { at: (7, 3) };
         let bar = ForVariableToken {
             at: (14, 3),
-            token_type: ForTokenType::Variable,
+            kind: ForKind::Variable,
         };
         let unexpected = ForLexerError::UnexpectedExpression { at: (27, 7).into() };
         assert_eq!(lexer.lex_variable_name().unwrap().unwrap(), foo);
