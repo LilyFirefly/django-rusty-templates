@@ -291,97 +291,116 @@ def test_render_silent_variable_failure(assert_render, template):
     assert_render(template=template, context={"foo": Lookups()}, expected="")
 
 
-@pytest.mark.parametrize(
-    "template,exception,django_message,rusty_message",
-    [
-        (
-            "{{ foo.noisy_key }}",
-            RuntimeError,
-            snapshot("noisy item"),
-            snapshot("""\
+def test_render_key_lookup_exception_propagates(assert_render_error):
+    template = "{{ foo.noisy_key }}"
+    rusty_message = snapshot("""\
   × noisy item
    ╭────
  1 │ {{ foo.noisy_key }}
    ·        ────┬────
    ·            ╰── here
    ╰────
-"""),
-        ),
-        (
-            "{{ foo.noisy_key.extra }}",
-            RuntimeError,
-            snapshot("noisy item"),
-            snapshot("""\
+""")
+    assert_render_error(
+        template=template,
+        context={"foo": Lookups()},
+        exception=RuntimeError,
+        django_message=snapshot("noisy item"),
+        rusty_message=rusty_message,
+    )
+
+
+def test_render_chained_key_lookup_exception_propagates(assert_render_error):
+    template = "{{ foo.noisy_key.extra }}"
+    rusty_message = snapshot("""\
   × noisy item
    ╭────
  1 │ {{ foo.noisy_key.extra }}
    ·        ────┬────
    ·            ╰── here
    ╰────
-"""),
-        ),
-        (
-            "{{ foo.0 }}",
-            RuntimeError,
-            snapshot("noisy item"),
-            snapshot("""\
+""")
+    assert_render_error(
+        template=template,
+        context={"foo": Lookups()},
+        exception=RuntimeError,
+        django_message=snapshot("noisy item"),
+        rusty_message=rusty_message,
+    )
+
+
+def test_render_index_lookup_exception_propagates(assert_render_error):
+    template = "{{ foo.0 }}"
+    rusty_message = snapshot("""\
   × noisy item
    ╭────
  1 │ {{ foo.0 }}
    ·        ┬
    ·        ╰── here
    ╰────
-"""),
-        ),
-        (
-            "{{ foo.0.extra }}",
-            RuntimeError,
-            snapshot("noisy item"),
-            snapshot("""\
+""")
+    assert_render_error(
+        template=template,
+        context={"foo": Lookups()},
+        exception=RuntimeError,
+        django_message=snapshot("noisy item"),
+        rusty_message=rusty_message,
+    )
+
+
+def test_render_chained_index_lookup_exception_propagates(assert_render_error):
+    template = "{{ foo.0.extra }}"
+    rusty_message = snapshot("""\
   × noisy item
    ╭────
  1 │ {{ foo.0.extra }}
    ·        ┬
    ·        ╰── here
    ╰────
-"""),
-        ),
-        (
-            "{{ foo.attribute_error }}",
-            AttributeError,
-            snapshot("noisy property"),
-            snapshot("""\
+""")
+    assert_render_error(
+        template=template,
+        context={"foo": Lookups()},
+        exception=RuntimeError,
+        django_message=snapshot("noisy item"),
+        rusty_message=rusty_message,
+    )
+
+
+def test_render_attribute_lookup_exception_propagates(assert_render_error):
+    template = "{{ foo.attribute_error }}"
+    rusty_message = snapshot("""\
   × noisy property
    ╭────
  1 │ {{ foo.attribute_error }}
    ·        ───────┬───────
    ·               ╰── here
    ╰────
-"""),
-        ),
-        (
-            "{{ foo.attribute_error.extra }}",
-            AttributeError,
-            snapshot("noisy property"),
-            snapshot("""\
+""")
+    assert_render_error(
+        template=template,
+        context={"foo": Lookups()},
+        exception=AttributeError,
+        django_message=snapshot("noisy property"),
+        rusty_message=rusty_message,
+    )
+
+
+def test_render_chained_attribute_lookup_exception_propagates(assert_render_error):
+    template = "{{ foo.attribute_error.extra }}"
+    rusty_message = snapshot("""\
   × noisy property
    ╭────
  1 │ {{ foo.attribute_error.extra }}
    ·        ───────┬───────
    ·               ╰── here
    ╰────
-"""),
-        ),
-    ],
-)
-def test_render_lookup_exception_propagates(
-    assert_render_error, template, exception, django_message, rusty_message
-):
+""")
     assert_render_error(
         template=template,
         context={"foo": Lookups()},
-        exception=exception,
-        django_message=django_message,
+        exception=AttributeError,
+        django_message=snapshot("noisy property"),
         rusty_message=rusty_message,
     )
 
