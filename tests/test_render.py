@@ -4,6 +4,7 @@ from django.template import Context, RequestContext
 from django.template.response import SimpleTemplateResponse, TemplateResponse
 from django.test import RequestFactory
 from django.utils.safestring import SafeString
+from inline_snapshot import snapshot
 
 
 class TestUserFacingTemplateRenderSuccess:
@@ -217,3 +218,37 @@ def test_render_python_whitespace(assert_render, template, expected):
     """U+001C to U+001F are whitespace to Python, but not to Rust."""
     context = {"a": 3, "l": [1, 2], "html": "<b>", "none": None}
     assert_render(template=template, context=context, expected=expected)
+
+
+def test_render_empty_block_tag(assert_parse_error):
+    template = "{% %}"
+    django_message = snapshot("Empty block tag on line 1")
+    rusty_message = snapshot("""\
+  × Empty block tag
+   ╭────
+ 1 │ {% %}
+   · ──┬──
+   ·   ╰── here
+   ╰────
+""")
+    assert_parse_error(
+        template=template, django_message=django_message, rusty_message=rusty_message
+    )
+
+
+def test_render_invalid_tag_name(assert_parse_error):
+    template = "{% a-b %}"
+    django_message = snapshot(
+        "Invalid block tag on line 1: 'a-b'. Did you forget to register or load this tag?"
+    )
+    rusty_message = snapshot("""\
+  × Invalid block tag name
+   ╭────
+ 1 │ {% a-b %}
+   ·    ─┬─
+   ·     ╰── here
+   ╰────
+""")
+    assert_parse_error(
+        template=template, django_message=django_message, rusty_message=rusty_message
+    )

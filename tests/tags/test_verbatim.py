@@ -132,3 +132,20 @@ def test_empty_tag_swallows_endverbatim(assert_parse_error):
     assert_parse_error(
         template=template, django_message=django_message, rusty_message=rusty_message
     )
+
+
+def test_missing_endverbatim_after_unclosed_tag(assert_parse_error):
+    assert_parse_error(
+        template="{% verbatim %}{% a",
+        django_message=snapshot(
+            "Unclosed tag on line 1: 'verbatim'. Looking for one of: endverbatim."
+        ),
+        rusty_message=snapshot("""\
+  × Unclosed 'verbatim' tag, expected 'endverbatim'
+   ╭────
+ 1 │ {% verbatim %}{% a
+   · ───────┬──────
+   ·        ╰── started here
+   ╰────
+"""),
+    )
