@@ -194,7 +194,9 @@ class TestUserFacingTemplateRenderRequiresDict:
     "template,expected",
     [
         pytest.param(
-            "{%\x1cverbatim %}{{ a }}{% endverbatim %}", "{{ a }}", id="verbatim"
+            "{%\x1cverbatim\x1f%}{{ a }}{%\x1cendverbatim\x1f%}",
+            "{{ a }}",
+            id="verbatim",
         ),
         pytest.param(
             "{%\x1dload\x1ccustom_filters\x1e%}{{ a|double }}", "6", id="load"
@@ -220,6 +222,10 @@ def test_render_python_whitespace(assert_render, template, expected):
     assert_render(template=template, context=context, expected=expected)
 
 
+def test_render_empty_template(assert_render):
+    assert_render(template="", context={}, expected="")
+
+
 def test_render_empty_block_tag(assert_parse_error):
     template = "{% %}"
     django_message = snapshot("Empty block tag on line 1")
@@ -237,14 +243,14 @@ def test_render_empty_block_tag(assert_parse_error):
 
 
 def test_render_invalid_tag_name(assert_parse_error):
-    template = "{% a-b %}"
+    template = "{% a-b c %}"
     django_message = snapshot(
         "Invalid block tag on line 1: 'a-b'. Did you forget to register or load this tag?"
     )
     rusty_message = snapshot("""\
   × Invalid block tag name
    ╭────
- 1 │ {% a-b %}
+ 1 │ {% a-b c %}
    ·    ─┬─
    ·     ╰── here
    ╰────
