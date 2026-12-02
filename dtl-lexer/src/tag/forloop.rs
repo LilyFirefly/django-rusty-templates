@@ -95,7 +95,7 @@ enum State {
 
 pub struct ForLexer<'t> {
     rest: &'t str,
-    byte: usize,
+    offset: usize,
     state: State,
     previous_at: Option<At>,
 }
@@ -104,7 +104,7 @@ impl<'t> ForLexer<'t> {
     pub fn new(template: TemplateString<'t>, parts: TagParts) -> Self {
         Self {
             rest: template.content(parts.at),
-            byte: parts.at.0,
+            offset: parts.at.0,
             state: State::VariableName,
             previous_at: None,
         }
@@ -135,9 +135,9 @@ impl<'t> ForLexer<'t> {
     }
 
     fn lex_variable(&mut self) -> ForVariableToken {
-        let (at, byte, rest) = lex_variable(self.byte, self.rest);
+        let (at, rest, offset) = lex_variable(self.rest, self.offset);
         self.rest = rest;
-        self.byte = byte;
+        self.offset = offset;
         ForVariableToken {
             kind: ForKind::Variable,
             at,
@@ -145,9 +145,9 @@ impl<'t> ForLexer<'t> {
     }
 
     fn lex_numeric(&mut self) -> ForVariableToken {
-        let (at, byte, rest) = lex_numeric(self.byte, self.rest);
+        let (at, rest, offset) = lex_numeric(self.rest, self.offset);
         self.rest = rest;
-        self.byte = byte;
+        self.offset = offset;
         ForVariableToken {
             at,
             kind: ForKind::Numeric,
@@ -159,9 +159,9 @@ impl<'t> ForLexer<'t> {
         chars: &mut std::str::Chars,
         end: char,
     ) -> Result<ForVariableToken, ForLexerError> {
-        let (at, byte, rest) = lex_text(self.byte, self.rest, chars, end)?;
+        let (at, rest, offset) = lex_text(self.rest, self.offset, chars, end)?;
         self.rest = rest;
-        self.byte = byte;
+        self.offset = offset;
         Ok(ForVariableToken {
             kind: ForKind::Text,
             at,
@@ -172,9 +172,9 @@ impl<'t> ForLexer<'t> {
         &mut self,
         chars: &mut std::str::Chars,
     ) -> Result<ForVariableToken, ForLexerError> {
-        let (at, byte, rest) = lex_translated(self.byte, self.rest, chars)?;
+        let (at, rest, offset) = lex_translated(self.rest, self.offset, chars)?;
         self.rest = rest;
-        self.byte = byte;
+        self.offset = offset;
         Ok(ForVariableToken {
             kind: ForKind::TranslatedText,
             at,
@@ -186,12 +186,12 @@ impl<'t> ForLexer<'t> {
         match remainder {
             0 => {
                 let rest = trim_start(self.rest);
-                self.byte += self.rest.len() - rest.len();
+                self.offset += self.rest.len() - rest.len();
                 self.rest = rest;
                 Ok(())
             }
             n => Err(LexerError::InvalidRemainder {
-                at: (self.byte, n).into(),
+                at: (self.offset, n).into(),
             }
             .into()),
         }
@@ -204,11 +204,11 @@ impl<'t> ForLexer<'t> {
             });
         }
         let index = self.rest.next_whitespace();
-        let at = (self.byte, index);
+        let at = (self.offset, index);
         match &self.rest[..index] {
             "in" => {
                 let next_index = self.rest[index..].next_non_whitespace();
-                self.byte += index + next_index;
+                self.offset += index + next_index;
                 self.rest = &self.rest[index + next_index..];
                 self.previous_at = Some(at);
                 Ok(())
@@ -227,10 +227,10 @@ impl<'t> ForLexer<'t> {
                 let next_index = self.rest[index..].next_non_whitespace();
                 match self.rest[index + next_index..].len() {
                     0 => return Ok(true),
-                    len => (self.byte + index + next_index, len),
+                    len => (self.offset + index + next_index, len),
                 }
             }
-            _ => (self.byte, index),
+            _ => (self.offset, index),
         };
         Err(ForLexerError::UnexpectedExpression { at: at.into() })
     }
@@ -238,7 +238,7 @@ impl<'t> ForLexer<'t> {
     fn check_invalid_variable_name(&self, index: usize, at: At) -> Result<(), ForLexerError> {
         let name = &self.rest[..index];
 
-        let (_, _, remainder) = lex_variable(0, name);
+        let (_, remainder, _) = lex_variable(name, 0);
         if !remainder.is_empty() {
             return Err(ForLexerError::InvalidName {
                 name: name.to_string(),
@@ -269,7 +269,7 @@ impl<'t> ForLexer<'t> {
         let index = self.rest.next_whitespace();
         let (index, next_index) = match self.rest.find(',') {
             Some(0) => {
-                let at = (self.byte, 1);
+                let at = (self.offset, 1);
                 return Some(Err(ForLexerError::UnexpectedComma { at: at.into() }));
             }
             Some(comma_index) if comma_index < index => {
@@ -287,7 +287,7 @@ impl<'t> ForLexer<'t> {
                 }
             }
         };
-        let at = (self.byte, index);
+        let at = (self.offset, index);
         self.previous_at = Some(at);
 
         if let Err(err) = self.check_invalid_variable_name(index, at) {
@@ -296,7 +296,7 @@ impl<'t> ForLexer<'t> {
             return Some(Err(err));
         }
 
-        self.byte += next_index;
+        self.offset += next_index;
         self.rest = &self.rest[next_index..];
         Some(Ok(ForVariableNameToken { at }))
     }

@@ -74,7 +74,7 @@ impl<'t> Token {
 pub struct Lexer<'t> {
     template: TemplateString<'t>,
     rest: &'t str,
-    byte: usize,
+    offset: usize,
     verbatim: Option<&'t str>,
 }
 
@@ -83,7 +83,7 @@ impl<'t> Lexer<'t> {
         Self {
             template,
             rest: template.0,
-            byte: 0,
+            offset: 0,
             verbatim: None,
         }
     }
@@ -99,15 +99,15 @@ impl<'t> Lexer<'t> {
             .min();
         let len = next.map_or(self.rest.len(), |n| skip + n);
         self.rest = &self.rest[len..];
-        let at = (self.byte, len);
-        self.byte += len;
+        let at = (self.offset, len);
+        self.offset += len;
         Token::text(at)
     }
 
     fn lex_text_to_end(&mut self) -> Token {
         let len = self.rest.len();
-        let at = (self.byte, len);
-        self.byte += len;
+        let at = (self.offset, len);
+        self.offset += len;
         self.rest = "";
         Token::text(at)
     }
@@ -130,8 +130,8 @@ impl<'t> Lexer<'t> {
         let len = START_TAG_LEN + n + end_str.len();
         self.rest = &self.rest[len..];
 
-        let at = (self.byte, len);
-        self.byte += len;
+        let at = (self.offset, len);
+        self.offset += len;
         match end_tag {
             EndTag::Variable => Token::variable(at),
             EndTag::Tag => Token::tag(at),
@@ -163,14 +163,14 @@ impl<'t> Lexer<'t> {
             if start == 0 {
                 // Return the endverbatim tag since we have no text
                 let tag_len = end + END_TAG_LEN;
-                let at = (self.byte, tag_len);
-                self.byte += tag_len;
+                let at = (self.offset, tag_len);
+                self.offset += tag_len;
                 self.rest = &self.rest[tag_len..];
                 return Token::tag(at);
             }
             self.rest = &self.rest[start..];
-            let at = (self.byte, start);
-            self.byte += start;
+            let at = (self.offset, start);
+            self.offset += start;
             return Token::text(at);
         }
     }

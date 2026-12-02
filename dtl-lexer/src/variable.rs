@@ -96,14 +96,14 @@ pub enum VariableLexerError {
 
 pub fn lex_variable_or_filter(
     variable: &str,
-    start: usize,
+    offset: usize,
 ) -> Result<Option<(VariableKind, At, FilterLexer<'_>)>, VariableLexerError> {
     let rest = trim_start(variable);
     if rest.is_empty() {
         return Ok(None);
     }
 
-    let start = start + variable.len() - rest.len();
+    let start = offset + variable.len() - rest.len();
     let content = trim_variable(rest);
 
     if content.is_empty() {
@@ -136,34 +136,34 @@ pub fn lex_variable_or_filter(
 #[derive(Debug)]
 pub struct FilterLexer<'t> {
     rest: &'t str,
-    byte: usize,
+    offset: usize,
 }
 
 impl<'t> FilterLexer<'t> {
-    fn new(variable: &'t str, start: usize) -> Result<Self, LexerError> {
+    fn new(variable: &'t str, offset: usize) -> Result<Self, LexerError> {
         let pipe = variable.find('|');
         let remainder = &variable[..pipe.unwrap_or(variable.len())];
         if let Some(n) = remainder.find(|c| !is_whitespace(c)) {
-            let at = (start + n, trim(remainder).len());
+            let at = (offset + n, trim(remainder).len());
             return Err(LexerError::InvalidRemainder { at: at.into() });
         }
-        let Some(offset) = pipe else {
+        let Some(pipe) = pipe else {
             return Ok(Self {
                 rest: "",
-                byte: start + variable.len(),
+                offset: offset + variable.len(),
             });
         };
-        let offset = offset + 1;
-        let variable = &variable[offset..];
+        let after_pipe = pipe + 1;
+        let variable = &variable[after_pipe..];
         let rest = trim_start(variable);
         if rest.is_empty() {
             Err(LexerError::InvalidRemainder {
-                at: (start, 1).into(),
+                at: (offset, 1).into(),
             })
         } else {
             Ok(Self {
                 rest: trim_end(rest),
-                byte: start + offset + variable.len() - rest.len(),
+                offset: offset + after_pipe + variable.len() - rest.len(),
             })
         }
     }
@@ -173,10 +173,10 @@ impl<'t> FilterLexer<'t> {
         chars: &mut std::str::Chars,
         end: char,
     ) -> Result<Argument, VariableLexerError> {
-        match lex_text(self.byte, self.rest, chars, end) {
-            Ok((at, byte, rest)) => {
+        match lex_text(self.rest, self.offset, chars, end) {
+            Ok((at, rest, offset)) => {
                 self.rest = rest;
-                self.byte = byte;
+                self.offset = offset;
                 Ok(Argument::Text(at))
             }
             Err(e) => {
@@ -190,10 +190,10 @@ impl<'t> FilterLexer<'t> {
         &mut self,
         chars: &mut std::str::Chars,
     ) -> Result<Argument, VariableLexerError> {
-        match lex_translated(self.byte, self.rest, chars) {
-            Ok((at, byte, rest)) => {
+        match lex_translated(self.rest, self.offset, chars) {
+            Ok((at, rest, offset)) => {
                 self.rest = rest;
-                self.byte = byte;
+                self.offset = offset;
                 Ok(Argument::TranslatedText(at))
             }
             Err(e) => {
@@ -204,16 +204,16 @@ impl<'t> FilterLexer<'t> {
     }
 
     fn lex_numeric(&mut self) -> Argument {
-        let (at, byte, rest) = lex_numeric(self.byte, self.rest);
+        let (at, rest, offset) = lex_numeric(self.rest, self.offset);
         self.rest = rest;
-        self.byte = byte;
+        self.offset = offset;
         Argument::Numeric(at)
     }
 
     fn lex_variable_argument(&mut self) -> Result<Argument, VariableLexerError> {
-        match lex_variable_argument(self.byte, self.rest) {
-            Ok((at, byte, rest)) => {
-                self.byte = byte;
+        match lex_variable_argument(self.rest, self.offset) {
+            Ok((at, rest, offset)) => {
+                self.offset = offset;
                 self.rest = rest;
                 Ok(Argument::Variable(at))
             }
@@ -227,7 +227,7 @@ impl<'t> FilterLexer<'t> {
     fn lex_filter(&mut self) -> Result<FilterToken, VariableLexerError> {
         let filter = trim_start(self.rest);
         let start = self.rest.len() - filter.len();
-        self.byte += start;
+        self.offset += start;
         self.rest = &self.rest[start..];
 
         let end = filter
@@ -237,8 +237,8 @@ impl<'t> FilterLexer<'t> {
 
         match filter.chars().next() {
             Some(c) if c.is_xid_start() => {
-                let at = (self.byte, end);
-                self.byte += end;
+                let at = (self.offset, end);
+                self.offset += end;
                 self.rest = &self.rest[end..];
                 let (remainder, _start_next) = self.remainder_to_filter_or_argument();
                 match remainder {
@@ -247,7 +247,7 @@ impl<'t> FilterLexer<'t> {
                         Ok(FilterToken { at, argument })
                     }
                     _ => {
-                        let at = (self.byte, trim(remainder).len());
+                        let at = (self.offset, trim(remainder).len());
                         self.rest = "";
                         Err(LexerError::InvalidRemainder { at: at.into() }.into())
                     }
@@ -255,7 +255,7 @@ impl<'t> FilterLexer<'t> {
             }
             _ => {
                 let next = self.rest.find('|').unwrap_or(self.rest.len());
-                let at = (self.byte, next);
+                let at = (self.offset, next);
                 self.rest = "";
                 Err(VariableLexerError::InvalidFilterName { at: at.into() })
             }
@@ -270,9 +270,9 @@ impl<'t> FilterLexer<'t> {
             Some(f) if f < a => return Ok(None),
             _ => a + 1,
         };
-        let arg_at = (self.byte + a, 1);
+        let arg_at = (self.offset + a, 1);
         self.rest = &self.rest[next..];
-        self.byte += next;
+        self.offset += next;
 
         let mut chars = self.rest.chars();
         let Some(next_char) = chars.next() else {
@@ -284,8 +284,8 @@ impl<'t> FilterLexer<'t> {
                     self.lex_translated(&mut chars)?
                 } else {
                     let end = self.rest.next_whitespace();
-                    let at = (self.byte, end);
-                    self.byte += self.rest.len();
+                    let at = (self.offset, end);
+                    self.offset += self.rest.len();
                     self.rest = "";
                     return Err(VariableLexerError::LeadingUnderscore { at: at.into() });
                 }
@@ -306,11 +306,11 @@ impl<'t> FilterLexer<'t> {
         match remainder.find(|c| !is_whitespace(c)) {
             None => {
                 self.rest = &self.rest[start_next..];
-                self.byte += start_next;
+                self.offset += start_next;
                 Ok(token)
             }
             Some(n) => {
-                let at = (self.byte + n, trim(remainder).len());
+                let at = (self.offset + n, trim(remainder).len());
                 self.rest = "";
                 Err(LexerError::InvalidRemainder { at: at.into() }.into())
             }

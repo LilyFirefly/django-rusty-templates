@@ -58,21 +58,21 @@ pub enum TagElementKwargLexerError {
 
 pub struct TagElementKwargLexer<'t> {
     rest: &'t str,
-    byte: usize,
+    offset: usize,
 }
 
 impl<'t> TagElementKwargLexer<'t> {
     pub fn new(template: TemplateString<'t>, parts: TagParts) -> Self {
         Self {
             rest: template.content(parts.at),
-            byte: parts.at.0,
+            offset: parts.at.0,
         }
     }
 
     fn lex_numeric(&mut self, kwarg: Option<At>) -> TagElementKwargToken {
-        let (at, byte, rest) = lex_numeric(self.byte, self.rest);
+        let (at, rest, offset) = lex_numeric(self.rest, self.offset);
         self.rest = rest;
-        self.byte = byte;
+        self.offset = offset;
         TagElementKwargToken {
             at,
             kind: TagElementKind::Numeric,
@@ -86,10 +86,10 @@ impl<'t> TagElementKwargLexer<'t> {
         end: char,
         kwarg: Option<At>,
     ) -> Result<TagElementKwargToken, TagElementKwargLexerError> {
-        match lex_text(self.byte, self.rest, chars, end) {
-            Ok((at, byte, rest)) => {
+        match lex_text(self.rest, self.offset, chars, end) {
+            Ok((at, rest, offset)) => {
                 self.rest = rest;
-                self.byte = byte;
+                self.offset = offset;
                 Ok(TagElementKwargToken {
                     kind: TagElementKind::Text,
                     at,
@@ -108,10 +108,10 @@ impl<'t> TagElementKwargLexer<'t> {
         chars: &mut std::str::Chars,
         kwarg: Option<At>,
     ) -> Result<TagElementKwargToken, TagElementKwargLexerError> {
-        match lex_translated(self.byte, self.rest, chars) {
-            Ok((at, byte, rest)) => {
+        match lex_translated(self.rest, self.offset, chars) {
+            Ok((at, rest, offset)) => {
                 self.rest = rest;
-                self.byte = byte;
+                self.offset = offset;
                 Ok(TagElementKwargToken {
                     kind: TagElementKind::TranslatedText,
                     at,
@@ -131,16 +131,16 @@ impl<'t> TagElementKwargLexer<'t> {
             Some(n) if n < index => return None,
             _ => {}
         }
-        let at = (self.byte, index);
+        let at = (self.offset, index);
         self.rest = &self.rest[index + 1..];
-        self.byte += index + 1;
+        self.offset += index + 1;
         Some(at)
     }
 
     fn lex_variable_or_filter(&mut self, kwarg: Option<At>) -> TagElementKwargToken {
-        let (at, byte, rest) = lex_variable(self.byte, self.rest);
+        let (at, rest, offset) = lex_variable(self.rest, self.offset);
         self.rest = rest;
-        self.byte = byte;
+        self.offset = offset;
         TagElementKwargToken {
             kind: TagElementKind::Variable,
             at,
@@ -156,13 +156,13 @@ impl<'t> TagElementKwargLexer<'t> {
         match remainder {
             0 => {
                 let rest = trim_start(self.rest);
-                self.byte += self.rest.len() - rest.len();
+                self.offset += self.rest.len() - rest.len();
                 self.rest = rest;
                 token
             }
             n => {
                 self.rest = "";
-                let at = (self.byte, n).into();
+                let at = (self.offset, n).into();
                 let err = LexerError::InvalidRemainder { at };
                 Err(err.into())
             }
