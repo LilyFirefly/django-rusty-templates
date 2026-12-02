@@ -49,7 +49,7 @@ jobs:
         run: cargo codspeed build --locked -m simulation,memory -p dtl_benchmark
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.1
 
       - name: Install dependencies
         run: uv sync --dev
