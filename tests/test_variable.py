@@ -37,6 +37,12 @@ def test_render_negative_float(assert_render):
         pytest.param("{{ '<a|b>'|upper }}", {}, "&lt;A|B&gt;", id="pipe-in-quotes"),
         pytest.param('{{ "it\'s" | upper }}', {}, "IT&#x27;S", id="spaced-pipe"),
         pytest.param("{{ ''|default:'empty' }}", {}, "empty", id="empty"),
+        pytest.param(
+            '{% autoescape off %}{{ "<b>"|escape }}{% endautoescape %}',
+            {},
+            "<b>",
+            id="autoescape-off-safe",
+        ),
         pytest.param(r'\"{{ "\"fred\"" }}', {}, r'\""fred"', id="escaped-quote"),
         pytest.param(r"{{ '\\ \' \"' }}", {}, r"\ ' \"", id="escaped-backslash"),
         pytest.param(

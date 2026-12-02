@@ -285,16 +285,14 @@ impl Resolve for Text {
         _py: Python<'py>,
         template: TemplateString<'t>,
         _template_name: &'t FileName,
-        context: &mut Context,
+        _context: &mut Context,
         _failures: ResolveFailures,
         _string_if_invalid: StringIfInvalid<'t>,
     ) -> ResolveResult<'t, 'py> {
+        // Django marks literals safe whatever the autoescape setting.
         let resolved = unescape_string_literal(template, self.at);
         Ok(ResolveContent::Content(Content::String(
-            match context.autoescape {
-                false => ContentString::String(resolved),
-                true => ContentString::HtmlSafe(resolved),
-            },
+            ContentString::HtmlSafe(resolved),
         )))
     }
 }
@@ -305,16 +303,15 @@ impl Resolve for TranslatedText {
         py: Python<'py>,
         template: TemplateString<'t>,
         _template_name: &'t FileName,
-        context: &mut Context,
+        _context: &mut Context,
         _failures: ResolveFailures,
         _string_if_invalid: StringIfInvalid<'t>,
     ) -> ResolveResult<'t, 'py> {
-        let resolved = gettext(py, &unescape_string_literal(template, self.at))?;
+        // Django escapes `%` in the msgid before calling gettext.
+        let msgid = unescape_string_literal(template, self.at).replace('%', "%%");
+        let resolved = gettext(py, &msgid)?;
         Ok(ResolveContent::Content(Content::String(
-            match context.autoescape {
-                false => ContentString::String(Cow::Owned(resolved)),
-                true => ContentString::HtmlSafe(Cow::Owned(resolved)),
-            },
+            ContentString::HtmlSafe(Cow::Owned(resolved)),
         )))
     }
 }

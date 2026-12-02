@@ -32,3 +32,9 @@ msgstr "Auf Wiedersehen"
 
 msgid "yes,no,maybe"
 msgstr "ja,nein,vielleicht"
+
+msgid "75%%"
+msgstr "75 Prozent"
+
+msgid "50%"
+msgstr "50 Prozent"
