@@ -48,6 +48,13 @@ def test_non_string_input(assert_render):
     assert_render(template, context, expected)
 
 
+@pytest.mark.parametrize(
+    "template,expected", [("{{ -1|slugify }}", "1"), ("{{ 1.5|slugify }}", "15")]
+)
+def test_slugify_number_literal(assert_render, template, expected):
+    assert_render(template, {}, expected)
+
+
 def test_slugify_bool(assert_render):
     template = "{% for x in 'xy' %}{{ forloop.first|slugify }}{% endfor %}"
     assert_render(template, {}, "truefalse")
