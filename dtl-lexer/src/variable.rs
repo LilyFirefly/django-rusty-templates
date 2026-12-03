@@ -65,6 +65,8 @@ pub enum VariableKind {
     Variable,
     Int(BigInt),
     Float(f64),
+    Text,
+    TranslatedText,
 }
 
 #[derive(Error, Debug, Diagnostic, PartialEq, Eq)]
@@ -104,6 +106,25 @@ pub fn lex_variable_or_filter(
     }
 
     let start = offset + variable.len() - rest.len();
+
+    let text_rest = trim_end(rest);
+    let mut chars = text_rest.chars();
+    let text = match chars.next() {
+        Some(quote @ ('"' | '\'')) => Some((
+            VariableKind::Text,
+            lex_text(text_rest, start, &mut chars, quote),
+        )),
+        Some('_') if chars.next() == Some('(') => Some((
+            VariableKind::TranslatedText,
+            lex_translated(text_rest, start, &mut chars),
+        )),
+        _ => None,
+    };
+    if let Some((kind, text)) = text {
+        let (at, rest, offset) = text?;
+        return Ok(Some((kind, at, FilterLexer::new(rest, offset)?)));
+    }
+
     let content = trim_variable(rest);
 
     if content.is_empty() {

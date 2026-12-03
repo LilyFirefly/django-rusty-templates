@@ -1498,7 +1498,11 @@ impl Render for Extends {
         let parent_template_name = Arc::new(parent.filename.clone());
         for node in &parent.nodes {
             match node {
-                Node::Text(_) | Node::TranslatedText(_) | Node::Int(_) | Node::Float(_) => {}
+                Node::Text(_)
+                | Node::StringLiteral(_)
+                | Node::TranslatedText(_)
+                | Node::Int(_)
+                | Node::Float(_) => {}
                 Node::Tag(Tag::Extends(_)) => break,
                 _ => {
                     for block in parent.nodes.get_blocks() {

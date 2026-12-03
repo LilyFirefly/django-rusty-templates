@@ -972,6 +972,7 @@ macro_rules! until {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Node {
     Text(Text),
+    StringLiteral(Text),
     TranslatedText(Text),
     Int(BigInt),
     Float(f64),
@@ -983,7 +984,7 @@ pub enum Node {
 impl From<TagElement> for Node {
     fn from(tag_element: TagElement) -> Self {
         match tag_element {
-            TagElement::Text(text) => Self::Text(text),
+            TagElement::Text(text) => Self::StringLiteral(text),
             TagElement::TranslatedText(text) => Self::TranslatedText(text),
             TagElement::Variable(variable) => Self::Variable(variable),
             TagElement::Filter(filter) => Self::Filter(filter),
@@ -1650,6 +1651,10 @@ impl<'t, 'py> Parser<'t, 'py> {
             VariableKind::Variable => TagElement::Variable(self.parse_variable(at)?),
             VariableKind::Int(n) => TagElement::Int(n),
             VariableKind::Float(f) => TagElement::Float(f),
+            VariableKind::Text => TagElement::Text(Text::new(text_content_at(at))),
+            VariableKind::TranslatedText => {
+                TagElement::TranslatedText(Text::new(translated_text_content_at(at)))
+            }
         };
         for filter_token in filter_lexer {
             let filter_token = filter_token?;

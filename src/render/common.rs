@@ -263,22 +263,36 @@ impl Resolve for BlockSuper {
     }
 }
 
+/// Port of Django's `unescape_string_literal`, `at` spans the literal without its quotes.
+///
+/// See <https://github.com/django/django/blob/stable/5.2.x/django/utils/text.py#L444-L461>
+fn unescape_string_literal(template: TemplateString<'_>, at: At) -> Cow<'_, str> {
+    let content = template.content(at);
+    if !content.contains('\\') {
+        return Cow::Borrowed(content);
+    }
+    let quote = template.content((at.0 - 1, 1));
+    Cow::Owned(
+        content
+            .replace(&format!("\\{quote}"), quote)
+            .replace(r"\\", "\\"),
+    )
+}
+
 impl Resolve for Text {
     fn resolve<'t, 'py>(
         &self,
         _py: Python<'py>,
         template: TemplateString<'t>,
         _template_name: &'t FileName,
-        context: &mut Context,
+        _context: &mut Context,
         _failures: ResolveFailures,
         _string_if_invalid: StringIfInvalid<'t>,
     ) -> ResolveResult<'t, 'py> {
-        let resolved = Cow::Borrowed(template.content(self.at));
+        // Django marks literals safe whatever the autoescape setting.
+        let resolved = unescape_string_literal(template, self.at);
         Ok(ResolveContent::Content(Content::String(
-            match context.autoescape {
-                false => ContentString::String(resolved),
-                true => ContentString::HtmlSafe(resolved),
-            },
+            ContentString::HtmlSafe(resolved),
         )))
     }
 }
@@ -289,17 +303,15 @@ impl Resolve for TranslatedText {
         py: Python<'py>,
         template: TemplateString<'t>,
         _template_name: &'t FileName,
-        context: &mut Context,
+        _context: &mut Context,
         _failures: ResolveFailures,
         _string_if_invalid: StringIfInvalid<'t>,
     ) -> ResolveResult<'t, 'py> {
-        let text = template.content(self.at);
-        let resolved = gettext(py, text)?;
+        // Django escapes `%` in the msgid before calling gettext.
+        let msgid = unescape_string_literal(template, self.at).replace('%', "%%");
+        let resolved = gettext(py, &msgid)?;
         Ok(ResolveContent::Content(Content::String(
-            match context.autoescape {
-                false => ContentString::String(Cow::Owned(resolved)),
-                true => ContentString::HtmlSafe(Cow::Owned(resolved)),
-            },
+            ContentString::HtmlSafe(Cow::Owned(resolved)),
         )))
     }
 }
@@ -388,7 +400,15 @@ impl Resolve for TagElement {
         string_if_invalid: StringIfInvalid<'t>,
     ) -> ResolveResult<'t, 'py> {
         match self {
-            Self::Text(text) | Self::TranslatedText(text) => text.resolve(
+            Self::Text(text) => text.resolve(
+                py,
+                template,
+                template_name,
+                context,
+                failures,
+                string_if_invalid,
+            ),
+            Self::TranslatedText(text) => TranslatedText::new(text.at).resolve(
                 py,
                 template,
                 template_name,
@@ -451,10 +471,17 @@ impl Render for Node {
         string_if_invalid: StringIfInvalid<'t>,
     ) -> RenderResult<'t> {
         match self {
-            Self::Text(text) => {
+            Self::Text(text) => Ok(template.content(text.at).into()),
+            Self::StringLiteral(text) => {
                 text.render(py, template, template_name, context, string_if_invalid)
             }
-            Self::TranslatedText(_text) => todo!(),
+            Self::TranslatedText(text) => TranslatedText::new(text.at).render(
+                py,
+                template,
+                template_name,
+                context,
+                string_if_invalid,
+            ),
             Self::Int(n) => Ok(n.to_string().into()),
             Self::Float(f) => Ok(f.to_string().into()),
             Self::Tag(tag) => tag.render(py, template, template_name, context, string_if_invalid),
