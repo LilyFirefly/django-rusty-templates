@@ -221,9 +221,9 @@ dependencies = [
 
 [[package]]
 name = "cargo-llvm-cov"
-version = "0.9.3"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "842177e9909d4e681ec04d907ed2f44001999be0d306525d2135e50966c8a245"
+checksum = "3b3c5d7dcee217b17526b88398dd92f95ff43929bc454eaaeccfced90f86f19f"
 dependencies = [
  "anyhow",
  "camino",
