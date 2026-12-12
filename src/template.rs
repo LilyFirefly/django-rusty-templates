@@ -25,6 +25,7 @@ pub mod django_rusty_templates {
     use crate::render::types::{Context, PyContext};
     use crate::render::{FileName, Render};
     use crate::utils::PyResultMethods;
+    use dtl_lexer::core::{Lexer, TokenKind};
     use dtl_lexer::types::TemplateString;
 
     import_exception!(django.core.exceptions, ImproperlyConfigured);
@@ -36,6 +37,24 @@ pub mod django_rusty_templates {
 
     static IMPORT_STRING: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
     static SAFE_STRING: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+
+    /// The core lexer tokens as `(token_type, source)` pairs, named like Django's `TokenType`.
+    /// Tests compare them with Django's lexer.
+    #[pyfunction]
+    fn _lex(template: &str) -> Vec<(&'static str, &str)> {
+        let template: TemplateString = template.into();
+        Lexer::new(template)
+            .map(|token| {
+                let token_type = match token.kind {
+                    TokenKind::Text => "TEXT",
+                    TokenKind::Variable => "VAR",
+                    TokenKind::Tag => "BLOCK",
+                    TokenKind::Comment => "COMMENT",
+                };
+                (token_type, template.content(token.at))
+            })
+            .collect()
+    }
 
     pub trait WithSourceCode {
         fn with_source_code(
