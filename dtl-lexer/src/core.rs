@@ -104,14 +104,6 @@ impl<'t> Lexer<'t> {
         Token::text(at)
     }
 
-    fn lex_text_to_end(&mut self) -> Token {
-        let len = self.rest.len();
-        let at = (self.offset, len);
-        self.offset += len;
-        self.rest = "";
-        Token::text(at)
-    }
-
     fn lex_tag(&mut self, end_tag: EndTag) -> Token {
         let end_str = match end_tag {
             EndTag::Variable => "}}",
@@ -139,40 +131,24 @@ impl<'t> Lexer<'t> {
         }
     }
 
-    fn lex_verbatim(&mut self, verbatim: &'t str) -> Token {
-        self.verbatim = None;
-
-        let mut index = 0;
-        loop {
-            let Some(start) = self.rest[index..].find("{%").map(|n| index + n) else {
-                return self.lex_text_to_end();
-            };
-            let inner_start = start + START_TAG_LEN;
-            let Some(end) = self.rest[inner_start..].find("%}").map(|n| inner_start + n) else {
-                return self.lex_text_to_end();
-            };
-            let inner = &self.rest[inner_start..end];
-            if inner.contains('\n') {
-                index = inner_start;
-                continue;
-            }
-            if trim(inner).strip_prefix("end") != Some(verbatim) {
-                index = end + END_TAG_LEN;
-                continue;
-            }
-            if start == 0 {
-                // Return the endverbatim tag since we have no text
-                let tag_len = end + END_TAG_LEN;
-                let at = (self.offset, tag_len);
-                self.offset += tag_len;
-                self.rest = &self.rest[tag_len..];
-                return Token::tag(at);
-            }
-            self.rest = &self.rest[start..];
-            let at = (self.offset, start);
-            self.offset += start;
-            return Token::text(at);
+    fn lex_token(&mut self) -> Token {
+        match self.rest.get(..START_TAG_LEN) {
+            Some("{{") => self.lex_tag(EndTag::Variable),
+            Some("{%") => self.lex_tag(EndTag::Tag),
+            Some("{#") => self.lex_tag(EndTag::Comment),
+            _ => self.lex_text(0),
         }
+    }
+
+    fn lex_verbatim(&mut self, verbatim: &'t str) -> Token {
+        let token = self.lex_token();
+        if token.kind == TokenKind::Tag
+            && trim(token.content(self.template)).strip_prefix("end") == Some(verbatim)
+        {
+            self.verbatim = None;
+            return token;
+        }
+        Token::text(token.at)
     }
 }
 
@@ -184,25 +160,16 @@ impl Iterator for Lexer<'_> {
             return None;
         }
         Some(match self.verbatim {
-            None => match self.rest.get(..START_TAG_LEN) {
-                Some("{{") => self.lex_tag(EndTag::Variable),
-                Some("{%") => {
-                    let tag = self.lex_tag(EndTag::Tag);
-                    if let Token {
-                        kind: TokenKind::Tag,
-                        ..
-                    } = tag
-                    {
-                        let verbatim = trim(tag.content(self.template));
-                        if verbatim == "verbatim" || verbatim.starts_with("verbatim ") {
-                            self.verbatim = Some(verbatim);
-                        }
+            None => {
+                let token = self.lex_token();
+                if token.kind == TokenKind::Tag {
+                    let verbatim = trim(token.content(self.template));
+                    if verbatim == "verbatim" || verbatim.starts_with("verbatim ") {
+                        self.verbatim = Some(verbatim);
                     }
-                    tag
                 }
-                Some("{#") => self.lex_tag(EndTag::Comment),
-                _ => self.lex_text(0),
-            },
+                token
+            }
             Some(verbatim) => self.lex_verbatim(verbatim),
         })
     }
@@ -315,17 +282,16 @@ mod proptests {
         }
 
         #[test]
-        fn verbatim_block_content_is_a_single_text_token(content in arb_template()) {
+        fn verbatim_block_content_is_split_as_usual_but_all_text(content in arb_template()) {
             let open = "{% verbatim block %}";
             // The newline keeps an unclosed `{%` in the content from swallowing the end tag.
             let text = format!("{content}\n");
             let close = "{% endverbatim block %}";
             let template = format!("{open}{text}{close}");
-            let expected = [
-                Token::tag((0, open.len())),
-                Token::text((open.len(), text.len())),
-                Token::tag((open.len() + text.len(), close.len())),
-            ];
+            let mut expected = vec![Token::tag((0, open.len()))];
+            let offset = open.len();
+            expected.extend(lex(&text).iter().map(|token| Token::text((offset + token.at.0, token.at.1))));
+            expected.push(Token::tag((open.len() + text.len(), close.len())));
             prop_assert_eq!(lex(&template), expected);
         }
     }

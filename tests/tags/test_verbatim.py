@@ -149,3 +149,28 @@ def test_missing_endverbatim_after_unclosed_tag(assert_parse_error):
    ╰────
 """),
     )
+
+
+def test_comment_hides_endverbatim(assert_render):
+    assert_render(
+        template="{% verbatim %}{#{% endverbatim %}#}{% endverbatim %}",
+        context={},
+        expected="{#{% endverbatim %}#}",
+    )
+
+
+def test_variable_hides_endverbatim(assert_parse_error):
+    assert_parse_error(
+        template="{% verbatim x %}{{{% endverbatim x %}}}",
+        django_message=snapshot(
+            "Unclosed tag on line 1: 'verbatim'. Looking for one of: endverbatim."
+        ),
+        rusty_message=snapshot("""\
+  × Unclosed 'verbatim' tag, expected 'endverbatim x'
+   ╭────
+ 1 │ {% verbatim x %}{{{% endverbatim x %}}}
+   · ────────┬───────
+   ·         ╰── started here
+   ╰────
+"""),
+    )
