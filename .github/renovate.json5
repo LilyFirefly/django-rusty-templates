@@ -1,0 +1,11 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:best-practices"],
+  packageRules: [
+    {
+      // Corpus releases are tagged `corpus-vX.Y.Z` alongside djangofmt's own tags.
+      matchDepNames: ["djangofmt_corpus"],
+      versioning: "regex:^corpus-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
+    },
+  ],
+}

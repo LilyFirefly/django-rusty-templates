@@ -6,7 +6,7 @@ default_install_hook_types:
 
 ci:
   autoupdate_schedule: monthly
-  skip: ["cargo-fmt"]
+  skip: ["cargo-fmt", "renovate-config-validator"]
 
 # cf https://pre-commit.com/#regular-expressions
 exclude: |
@@ -51,3 +51,8 @@ repos:
     rev: 8b391c196c2711a727fc315f8746b2257df46920  # frozen: v1.53.0
     hooks:
       - id: typos
+  - repo: https://github.com/renovatebot/pre-commit-hooks
+    rev: 47e151e8339032a7ccf64454308158041e5516a7  # frozen: 45.20.1
+    hooks:
+      - id: renovate-config-validator
+        args: [--strict]
