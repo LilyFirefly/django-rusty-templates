@@ -21,7 +21,6 @@ bootstrap:
 
 # Run the checks CI runs on a pull request
 pre-mr-check:
-    pre-commit run -a
     just lint
     just rust-test
     just python-test
@@ -29,6 +28,7 @@ pre-mr-check:
 # Run clippy with the same flags as CI
 [group('lint')]
 lint:
+    pre-commit run -a
     cargo clippy --locked --all-targets --all-features -- -D warnings
 
 # Build the Rust extension and run the Python test suite (extra args forwarded to pytest)
