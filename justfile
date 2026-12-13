@@ -1,6 +1,10 @@
 set shell := ["bash", "-euox", "pipefail", "-c"]
 set lazy
 
+# Use the project's .venv when no virtual env is activated.
+export VIRTUAL_ENV := env("VIRTUAL_ENV", justfile_directory() / ".venv")
+export PATH := VIRTUAL_ENV / "bin" + ":" + env("PATH")
+
 # pyo3 links the Rust tests against libpython without an rpath, so they need it on LD_LIBRARY_PATH.
 python_libdir := `python3 -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR"))'`
 
@@ -14,6 +18,18 @@ bootstrap:
     set -euox pipefail
     # Compile translations
     cd tests && django-admin compilemessages
+
+# Run the checks CI runs on a pull request
+pre-mr-check:
+    pre-commit run -a
+    just lint
+    just rust-test
+    just python-test
+
+# Run clippy with the same flags as CI
+[group('lint')]
+lint:
+    cargo clippy --locked --all-targets --all-features -- -D warnings
 
 # Build the Rust extension and run the Python test suite (extra args forwarded to pytest)
 [group('test')]

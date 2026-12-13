@@ -72,6 +72,14 @@ If you get a `ModuleNotFoundError("No module named 'tests.settings'")`, you can 
 export PYTHONPATH="/path/to/django-rusty-templates:/path/to/venv/lib/python3.x/site-packages"
 ```
 
+## Before opening a pull request
+
+Run the checks CI runs (pre-commit hooks, clippy and both test suites):
+
+```bash
+$ just pre-mr-check
+```
+
 ## Pre-commit hooks
 
 You can optionally install [pre-commit](https://pre-commit.com/#installation) hooks to automatically run some validation checks when making a commit:
