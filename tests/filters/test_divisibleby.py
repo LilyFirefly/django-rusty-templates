@@ -115,10 +115,8 @@ def test_divisibleby_none(assert_render_error):
 def test_divisibleby_zero_division_variable(assert_render_error):
     if sys.version_info >= (3, 14):
         django_error = "division by zero"
-    elif sys.version_info >= (3, 11):
-        django_error = "integer modulo by zero"
     else:
-        django_error = "integer division or modulo by zero"
+        django_error = "integer modulo by zero"
 
     template = "{{ 10|divisibleby:divisor }}"
     context = {"divisor": 0}
@@ -144,10 +142,8 @@ def test_divisibleby_zero_division_variable(assert_render_error):
 def test_divisibleby_zero_division_literal(template_engine):
     if sys.version_info >= (3, 14):
         django_error = "division by zero"
-    elif sys.version_info >= (3, 11):
-        django_error = "integer modulo by zero"
     else:
-        django_error = "integer division or modulo by zero"
+        django_error = "integer modulo by zero"
 
     template = "{{ 10|divisibleby:0 }}"
 
@@ -231,10 +227,8 @@ def test_divisibleby_error_invalid_arg_type(assert_render_error):
 def test_divisibleby_right_zero_negative_literal(template_engine):
     if sys.version_info >= (3, 14):
         django_error = "division by zero"
-    elif sys.version_info >= (3, 11):
-        django_error = "integer modulo by zero"
     else:
-        django_error = "integer division or modulo by zero"
+        django_error = "integer modulo by zero"
 
     template = "{{ 10|divisibleby:-0 }}"
 
