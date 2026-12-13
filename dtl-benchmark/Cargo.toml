@@ -20,7 +20,7 @@ harness = false
 
 [dev-dependencies]
 # See https://codspeed.io/docs/benchmarks/rust/divan
-divan = { package = "codspeed-divan-compat", version = "*" }
+divan = { package = "codspeed-divan-compat", version = "=6.1.0" }
 django-rusty-templates = { path = ".." }
 djangofmt_corpus = { git = "https://github.com/UnknownPlatypus/djangofmt", tag = "corpus-v1.0.0" }
 dtl-lexer = { path = "../dtl-lexer" }
