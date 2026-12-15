@@ -48,6 +48,7 @@ pub struct Lexer<'t> {
     rest: &'t str,
     offset: usize,
     verbatim: Option<&'t str>,
+    next_tag: Option<(TokenKind, usize)>,
 }
 
 impl<'t> Lexer<'t> {
@@ -57,6 +58,7 @@ impl<'t> Lexer<'t> {
             rest: template.0,
             offset: 0,
             verbatim: None,
+            next_tag: None,
         }
     }
 
@@ -77,14 +79,20 @@ impl<'t> Lexer<'t> {
 
     fn lex_text_or_tag(&mut self) -> Token {
         let rest = self.rest;
-        let tag = rest
-            .match_indices('{')
-            .find_map(|(start, _)| Some((start, self.closed_tag_at(start)?)));
-        let (kind, len) = match tag {
-            Some((0, tag)) => tag,
-            // Text runs up to the first closed tag, which the next call finds again.
-            Some((start, _)) => (TokenKind::Text, start),
-            None => (TokenKind::Text, rest.len()),
+        let (kind, len) = if let Some(tag) = self.next_tag.take() {
+            tag
+        } else {
+            let tag = rest
+                .match_indices('{')
+                .find_map(|(start, _)| Some((start, self.closed_tag_at(start)?)));
+            match tag {
+                Some((0, tag)) => tag,
+                Some((start, tag)) => {
+                    self.next_tag = Some(tag);
+                    (TokenKind::Text, start)
+                }
+                None => (TokenKind::Text, rest.len()),
+            }
         };
         let token = Token::new(kind, (self.offset, len));
         self.rest = &rest[len..];
