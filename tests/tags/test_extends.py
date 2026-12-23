@@ -6,6 +6,7 @@ from django.template import TemplateSyntaxError
 from django.template.base import VariableDoesNotExist
 from django.template.exceptions import TemplateDoesNotExist
 from django.utils.translation import gettext_lazy
+from django_rusty_templates import RustyTemplates
 from inline_snapshot import snapshot
 from ..conftest import locmem_config
 
@@ -907,16 +908,18 @@ def test_include_block_uses_isolated_context(engine_class):
     assert template.render({}) == "other_template_content"
 
 
-def test_extends_after_tag_named_template(template_engine):
-    with pytest.raises(TemplateSyntaxError) as exc_info:
-        template_engine.get_template("extends_after_tag.txt")
+def test_extends_after_tag_named_template(engine_class):
+    template = '{% block foo %}{% endblock %}{% extends "base.txt" %}'
+    engine = engine_class(locmem_config({"extends_after_tag.txt": template}))
 
-    if template_engine.name == "rusty":
-        absolute_template = Path("tests/templates/extends_after_tag.txt").absolute()
-        assert str(exc_info.value) == snapshot(f"""\
-  × {{% extends "base.txt" %}} must be the first tag in 'extends_after_tag.txt'.
-   ╭─[{absolute_template}:1:1]
- 1 │ {{% block foo %}}{{% endblock %}}{{% extends "base.txt" %}}
+    with pytest.raises(TemplateSyntaxError) as exc_info:
+        engine.get_template("extends_after_tag.txt")
+
+    if engine_class == RustyTemplates:
+        assert str(exc_info.value) == snapshot("""\
+  × {% extends "base.txt" %} must be the first tag in 'extends_after_tag.txt'.
+   ╭─[extends_after_tag.txt:1:1]
+ 1 │ {% block foo %}{% endblock %}{% extends "base.txt" %}
    · ───────┬───────              ────────────┬───────────
    ·        │                                 ╰── extends tag here
    ·        ╰── first tag here
