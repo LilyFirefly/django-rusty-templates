@@ -1,1 +1,0 @@
-{% block broken %}{{ foo|center:bar }}{% endblock broken %}
