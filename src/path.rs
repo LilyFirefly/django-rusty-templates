@@ -76,11 +76,8 @@ pub fn construct_relative_path<'a>(
                     new_path
                 }
             };
-            Ok(Some(Cow::Owned(
-                path.to_str()
-                    .expect("Template names should be valid unicode.")
-                    .to_string(),
-            )))
+            // Template names use `/` on every OS, Django builds them with `posixpath`.
+            Ok(Some(Cow::Owned(path.to_slash().into_owned())))
         }
         None => Err(RelativePathError::UnknownOrigin(Box::new(UnknownOrigin {
             at: at.into(),
