@@ -42,9 +42,9 @@ def test_lorem_incorrect_count(render_output):
 def test_lorem_syntax_error(assert_parse_error):
     template = "{% lorem 1 2 3 4 %}"
 
-    django_message = "Incorrect format for 'lorem' tag"
+    django_message = snapshot("Incorrect format for 'lorem' tag")
 
-    rusty_message = """\
+    rusty_message = snapshot("""\
   × Incorrect format for 'lorem' tag: 'count' argument was provided more than
   │ once
    ╭────
@@ -54,7 +54,7 @@ def test_lorem_syntax_error(assert_parse_error):
    ·          ╰── first 'count'
    ╰────
   help: Try removing the second 'count'
-"""
+""")
 
     assert_parse_error(
         template=template,
@@ -101,8 +101,8 @@ def test_lorem_zero_count(assert_render):
 
 def test_lorem_duplicate_method(assert_parse_error):
     template = "{% lorem 2 w p %}"
-    django_message = "Incorrect format for 'lorem' tag"
-    rusty_message = """\
+    django_message = snapshot("Incorrect format for 'lorem' tag")
+    rusty_message = snapshot("""\
   × Incorrect format for 'lorem' tag: 'method' argument was provided more than
   │ once
    ╭────
@@ -112,7 +112,7 @@ def test_lorem_duplicate_method(assert_parse_error):
    ·            ╰── first 'method'
    ╰────
   help: Try removing the second 'method'
-"""
+""")
     assert_parse_error(
         template=template,
         django_message=django_message,
@@ -122,8 +122,8 @@ def test_lorem_duplicate_method(assert_parse_error):
 
 def test_lorem_duplicate_method_with_method_as_count(assert_parse_error):
     template = "{% lorem b w p %}"
-    django_message = "Incorrect format for 'lorem' tag"
-    rusty_message = """\
+    django_message = snapshot("Incorrect format for 'lorem' tag")
+    rusty_message = snapshot("""\
   × Incorrect format for 'lorem' tag: 'method' argument was provided more than
   │ once
    ╭────
@@ -133,7 +133,7 @@ def test_lorem_duplicate_method_with_method_as_count(assert_parse_error):
    ·            ╰── first 'method'
    ╰────
   help: Try removing the second 'method'
-"""
+""")
     assert_parse_error(
         template=template,
         django_message=django_message,
@@ -143,8 +143,8 @@ def test_lorem_duplicate_method_with_method_as_count(assert_parse_error):
 
 def test_lorem_duplicate_random(assert_parse_error):
     template = "{% lorem 2 p random random %}"
-    django_message = "Incorrect format for 'lorem' tag"
-    rusty_message = """\
+    django_message = snapshot("Incorrect format for 'lorem' tag")
+    rusty_message = snapshot("""\
   × Incorrect format for 'lorem' tag: 'random' was provided more than once
    ╭────
  1 │ {% lorem 2 p random random %}
@@ -153,7 +153,7 @@ def test_lorem_duplicate_random(assert_parse_error):
    ·                 ╰── first 'random'
    ╰────
   help: Try removing the second 'random'
-"""
+""")
     assert_parse_error(
         template=template,
         django_message=django_message,
@@ -163,8 +163,8 @@ def test_lorem_duplicate_random(assert_parse_error):
 
 def test_lorem_duplicate_random_with_random_as_count(assert_parse_error):
     template = "{% lorem random random random %}"
-    django_message = "Incorrect format for 'lorem' tag"
-    rusty_message = """\
+    django_message = snapshot("Incorrect format for 'lorem' tag")
+    rusty_message = snapshot("""\
   × Incorrect format for 'lorem' tag: 'random' was provided more than once
    ╭────
  1 │ {% lorem random random random %}
@@ -173,7 +173,7 @@ def test_lorem_duplicate_random_with_random_as_count(assert_parse_error):
    ·                    ╰── first 'random'
    ╰────
   help: Try removing the second 'random'
-"""
+""")
     assert_parse_error(
         template=template,
         django_message=django_message,
@@ -183,8 +183,8 @@ def test_lorem_duplicate_random_with_random_as_count(assert_parse_error):
 
 def test_lorem_method_before_count(assert_parse_error):
     template = "{% lorem p 2 %}"
-    django_message = "Incorrect format for 'lorem' tag"
-    rusty_message = """\
+    django_message = snapshot("Incorrect format for 'lorem' tag")
+    rusty_message = snapshot("""\
   × Incorrect format for 'lorem' tag: 'count' must come before the 'method'
   │ argument
    ╭────
@@ -194,7 +194,7 @@ def test_lorem_method_before_count(assert_parse_error):
    ·          ╰── method
    ╰────
   help: Move the 'count' argument before the 'method' argument
-"""
+""")
     assert_parse_error(
         template=template,
         django_message=django_message,
@@ -204,8 +204,8 @@ def test_lorem_method_before_count(assert_parse_error):
 
 def test_lorem_random_before_count(assert_parse_error):
     template = "{% lorem random 2 %}"
-    django_message = "Incorrect format for 'lorem' tag"
-    rusty_message = """\
+    django_message = snapshot("Incorrect format for 'lorem' tag")
+    rusty_message = snapshot("""\
   × Incorrect format for 'lorem' tag: 'count' must come before the 'random'
   │ argument
    ╭────
@@ -215,7 +215,7 @@ def test_lorem_random_before_count(assert_parse_error):
    ·             ╰── random
    ╰────
   help: Move the 'count' argument before the 'random' argument
-"""
+""")
     assert_parse_error(
         template=template,
         django_message=django_message,
@@ -225,8 +225,8 @@ def test_lorem_random_before_count(assert_parse_error):
 
 def test_lorem_random_before_method(assert_parse_error):
     template = "{% lorem 2 random p %}"
-    django_message = "Incorrect format for 'lorem' tag"
-    rusty_message = """\
+    django_message = snapshot("Incorrect format for 'lorem' tag")
+    rusty_message = snapshot("""\
   × Incorrect format for 'lorem' tag: 'method' must come before the 'random'
   │ argument
    ╭────
@@ -236,7 +236,7 @@ def test_lorem_random_before_method(assert_parse_error):
    ·               ╰── random
    ╰────
   help: Move the 'method' argument before the 'random' argument
-"""
+""")
     assert_parse_error(
         template=template,
         django_message=django_message,
@@ -315,16 +315,16 @@ def test_lorem_with_complex_filter_parsing(render_output, context, expected):
 def test_lorem_parser_error_propagation(assert_parse_error):
     template = "{% lorem n|invalid_filter %}"
 
-    django_message = "Invalid filter: 'invalid_filter'"
+    django_message = snapshot("Invalid filter: 'invalid_filter'")
 
-    rusty_message = """\
+    rusty_message = snapshot("""\
   × Invalid filter: 'invalid_filter'
    ╭────
  1 │ {% lorem n|invalid_filter %}
    ·            ───────┬──────
    ·                   ╰── here
    ╰────
-"""
+""")
 
     assert_parse_error(
         template=template,
@@ -336,16 +336,16 @@ def test_lorem_parser_error_propagation(assert_parse_error):
 def test_lorem_parser_error_propagation_with_method(assert_parse_error):
     template = "{% lorem n|invalid_filter p %}"
 
-    django_message = "Invalid filter: 'invalid_filter'"
+    django_message = snapshot("Invalid filter: 'invalid_filter'")
 
-    rusty_message = """\
+    rusty_message = snapshot("""\
   × Invalid filter: 'invalid_filter'
    ╭────
  1 │ {% lorem n|invalid_filter p %}
    ·            ───────┬──────
    ·                   ╰── here
    ╰────
-"""
+""")
 
     assert_parse_error(
         template=template,
@@ -357,16 +357,16 @@ def test_lorem_parser_error_propagation_with_method(assert_parse_error):
 def test_lorem_parser_error_propagation_2(assert_parse_error):
     template = "{% lorem Count| %}"
 
-    django_message = "Could not parse the remainder: '|' from 'Count|'"
+    django_message = snapshot("Could not parse the remainder: '|' from 'Count|'")
 
-    rusty_message = """\
+    rusty_message = snapshot("""\
   × Could not parse the remainder
    ╭────
  1 │ {% lorem Count| %}
    ·               ┬
    ·               ╰── here
    ╰────
-"""
+""")
 
     assert_parse_error(
         template=template,

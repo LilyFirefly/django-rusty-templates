@@ -68,7 +68,9 @@ def test_unclosed_comment_tag(assert_parse_error):
     """
     template = "{% comment %} hidden stuff..."
 
-    django_msg = "Unclosed tag on line 1: 'comment'. Looking for one of: endcomment."
+    django_msg = snapshot(
+        "Unclosed tag on line 1: 'comment'. Looking for one of: endcomment."
+    )
 
     assert_parse_error(
         template=template,
@@ -100,7 +102,9 @@ def test_comment_invalid_remainder_error(assert_parse_error):
     Invalid remainder in opening comment tag reports as unclosed if unclosed.
     """
     template = '{% comment "note"invalid %}'
-    django_msg = "Unclosed tag on line 1: 'comment'. Looking for one of: endcomment."
+    django_msg = snapshot(
+        "Unclosed tag on line 1: 'comment'. Looking for one of: endcomment."
+    )
     assert_parse_error(
         template=template,
         django_message=django_msg,
@@ -120,7 +124,9 @@ def test_comment_unclosed_string_error(assert_parse_error):
     Unclosed string in opening comment tag reports as unclosed if unclosed.
     """
     template = '{% comment "unclosed string %}'
-    django_msg = "Unclosed tag on line 1: 'comment'. Looking for one of: endcomment."
+    django_msg = snapshot(
+        "Unclosed tag on line 1: 'comment'. Looking for one of: endcomment."
+    )
     assert_parse_error(
         template=template,
         django_message=django_msg,
