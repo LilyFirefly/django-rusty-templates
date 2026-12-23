@@ -93,7 +93,7 @@ jobs:
         cargo llvm-cov report --workspace --codecov --output-path codecov.json
 
     - name: Upload to codecov
-      uses: codecov/codecov-action@v7.1.1
+      uses: codecov/codecov-action@v7.2.0
       with:
         files: coverage.xml,codecov.json
         fail_ci_if_error: true
