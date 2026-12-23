@@ -30,13 +30,13 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'astral-sh/setup-uv@v10.4.2'
         - 'cargo-bins/cargo-binstall@v1.31.0'
-        - 'codecov/codecov-action@v7.1.1'
+        - 'codecov/codecov-action@v7.2.0'
     '.github/workflows/rust.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
         - 'astral-sh/setup-uv@v10.4.2'
         - 'cargo-bins/cargo-binstall@v1.31.0'
-        - 'codecov/codecov-action@v7.1.1'
+        - 'codecov/codecov-action@v7.2.0'
 dependencies:
     'actions/attest@v4.2.2':
         ref: 'v4.2.2'
@@ -83,9 +83,9 @@ dependencies:
         commit: 'sha1-7798e8ee46eeeed4ee36147331e6e758adb40222'
         owner_id: 110581826
         repo_id: 321270638
-    'codecov/codecov-action@v7.1.1':
-        ref: 'v7.1.1'
-        commit: 'sha1-303a32d7a59b442fa8d48b6a1cc6825c09c847a5'
+    'codecov/codecov-action@v7.2.0':
+        ref: 'v7.2.0'
+        commit: 'sha1-84b928902c8a96b3233d9019a0c1384c2a593d32'
         owner_id: 8226205
         repo_id: 200299178
         uses:
