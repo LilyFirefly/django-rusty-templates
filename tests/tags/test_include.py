@@ -1,9 +1,9 @@
-import os
-
 import pytest
 from django.template.base import VariableDoesNotExist
 from django.template.exceptions import TemplateDoesNotExist, TemplateSyntaxError
 from django.utils.translation import gettext_lazy
+
+from ..conftest import locmem_config
 
 
 def test_include(assert_render):
@@ -114,6 +114,16 @@ def test_relative_top_level(template_engine):
     template = template_engine.get_template("outside_hierarchy.txt")
     context = {"path": "./basic.txt", "user": "Lily"}
     assert template.render(context) == "Hello Lily!\n\n"
+
+
+def test_relative_locmem_subfolder(engine_class):
+    # Unlike the filesystem, locmem finds a name only if its separators match.
+    templates = {
+        "nested/page.txt": "{% include './part.txt' %}",
+        "nested/part.txt": "Part",
+    }
+    engine = engine_class(locmem_config(templates))
+    assert engine.get_template("nested/page.txt").render({}) == "Part"
 
 
 def test_include_another_template(template_engine, assert_render):
@@ -840,11 +850,10 @@ def test_include_bool_filter_true(assert_render_error):
 def test_include_missing_relative_template(assert_render_error):
     template = "{% include 'nested/invalid.txt' %}"
     django_message = "nested/missing.txt"
-    sep = os.sep
-    rusty_message = f"""\
-  × nested{sep}missing.txt
+    rusty_message = """\
+  × nested/missing.txt
    ╭────
- 1 │ {{% include "./missing.txt" %}}
+ 1 │ {% include "./missing.txt" %}
    ·             ──────┬──────
    ·                   ╰── here
    ╰────
