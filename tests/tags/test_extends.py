@@ -6,6 +6,7 @@ from django.template import TemplateSyntaxError
 from django.template.base import VariableDoesNotExist
 from django.template.exceptions import TemplateDoesNotExist
 from django.utils.translation import gettext_lazy
+from django_rusty_templates import RustyTemplates
 from inline_snapshot import snapshot
 from ..conftest import locmem_config
 
@@ -729,30 +730,28 @@ def test_block_super_py_error_in_parent_block(assert_render_error):
     )
 
 
-def test_block_super_render_error_in_parent_block(assert_render_error):
-    template = "{% extends 'broken_base_center.txt' %}{% block broken %}{{ block.super }}{% endblock broken %}"
-    django_message = snapshot(
-        "invalid literal for int() with base 10: 'not an integer'"
-    )
-    absolute_template = Path("tests/templates/broken_base_center.txt").absolute()
-    rusty_message = snapshot(
-        """\
+def test_block_super_render_error_in_parent_block(engine_class):
+    parent = "{% block broken %}{{ foo|center:bar }}{% endblock broken %}"
+    child = "{% extends 'parent.txt' %}{% block broken %}{{ block.super }}{% endblock broken %}"
+    engine = engine_class(locmem_config({"parent.txt": parent}))
+    template = engine.from_string(child)
+
+    with pytest.raises(ValueError) as exc_info:
+        template.render({"foo": "test", "bar": "not an integer"})
+
+    if engine_class == RustyTemplates:
+        assert str(exc_info.value) == snapshot("""\
   × Couldn't convert argument (not an integer) to integer
-   ╭─[%s:1:33]
- 1 │ {%% block broken %%}{{ foo|center:bar }}{%% endblock broken %%}
+   ╭─[parent.txt:1:33]
+ 1 │ {% block broken %}{{ foo|center:bar }}{% endblock broken %}
    ·                                 ─┬─
    ·                                  ╰── argument
    ╰────
-"""
-        % absolute_template
-    )
-    assert_render_error(
-        template=template,
-        context={"foo": "test", "bar": "not an integer"},
-        exception=ValueError,
-        django_message=django_message,
-        rusty_message=rusty_message,
-    )
+""")
+    else:
+        assert str(exc_info.value) == snapshot(
+            "invalid literal for int() with base 10: 'not an integer'"
+        )
 
 
 def test_block_super_render_error_in_parent_block_variable_does_not_exist(
@@ -853,32 +852,27 @@ def test_extends_recursion_error(template_engine):
     assert second[1] == "Source does not exist"
 
 
-def test_extends_recursion_error_from_file(template_engine):
-    template = "looped.txt"
-    with pytest.raises(TemplateSyntaxError) as exc_info:
-        template_engine.get_template(template)
+def test_extends_recursion_error_from_loader(engine_class):
+    template = '{% extends "./nested/../looped.txt" %}'
+    engine = engine_class(locmem_config({"looped.txt": template}))
 
-    if template_engine.name == "rusty":
-        path = Path("tests/templates").absolute() / template
-        message = snapshot(
-            """\
+    with pytest.raises(TemplateSyntaxError) as exc_info:
+        engine.get_template("looped.txt")
+
+    if engine_class == RustyTemplates:
+        assert str(exc_info.value) == snapshot("""\
   × The relative path '"./nested/../looped.txt"' was translated to template
   │ name 'looped.txt', the same template in which the tag appears.
-   ╭─[%s:1:13]
- 1 │ {%% extends "./nested/../looped.txt" %%}
+   ╭─[looped.txt:1:13]
+ 1 │ {% extends "./nested/../looped.txt" %}
    ·             ───────────┬──────────
    ·                        ╰── here
    ╰────
-"""
-            % path
-        )
+""")
     else:
-        message = snapshot(
+        assert str(exc_info.value) == snapshot(
             "The relative path '\"./nested/../looped.txt\"' was translated to template name 'looped.txt', the same template in which the tag appears."
         )
-
-    error = exc_info.value
-    assert str(error) == message
 
 
 def test_extends_locmem_loader(engine_class):
@@ -907,16 +901,18 @@ def test_include_block_uses_isolated_context(engine_class):
     assert template.render({}) == "other_template_content"
 
 
-def test_extends_after_tag_named_template(template_engine):
-    with pytest.raises(TemplateSyntaxError) as exc_info:
-        template_engine.get_template("extends_after_tag.txt")
+def test_extends_after_tag_named_template(engine_class):
+    template = '{% block foo %}{% endblock %}{% extends "base.txt" %}'
+    engine = engine_class(locmem_config({"extends_after_tag.txt": template}))
 
-    if template_engine.name == "rusty":
-        absolute_template = Path("tests/templates/extends_after_tag.txt").absolute()
-        assert str(exc_info.value) == snapshot(f"""\
-  × {{% extends "base.txt" %}} must be the first tag in 'extends_after_tag.txt'.
-   ╭─[{absolute_template}:1:1]
- 1 │ {{% block foo %}}{{% endblock %}}{{% extends "base.txt" %}}
+    with pytest.raises(TemplateSyntaxError) as exc_info:
+        engine.get_template("extends_after_tag.txt")
+
+    if engine_class == RustyTemplates:
+        assert str(exc_info.value) == snapshot("""\
+  × {% extends "base.txt" %} must be the first tag in 'extends_after_tag.txt'.
+   ╭─[extends_after_tag.txt:1:1]
+ 1 │ {% block foo %}{% endblock %}{% extends "base.txt" %}
    · ───────┬───────              ────────────┬───────────
    ·        │                                 ╰── extends tag here
    ·        ╰── first tag here
