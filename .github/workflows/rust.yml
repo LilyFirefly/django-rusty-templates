@@ -37,9 +37,15 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@v10.4.2
     - name: Install dependencies
-      run: uv sync
+      run: uv sync --no-install-project
       env:
         UV_PROJECT_ENVIRONMENT: ${{ env.pythonLocation }}
+    - name: Cache Rust dependencies
+      uses: Swatinem/rust-cache@v2.9.3
+      with:
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+        # Restoring ~/.cargo/bin can break cargo on macOS: https://github.com/Swatinem/rust-cache/issues/341
+        cache-bin: "false"
     - name: Install cargo-binstall
       uses: cargo-bins/cargo-binstall@v1.31.0
     - name: Install cargo-llvm-cov

@@ -20,6 +20,7 @@ workflows:
     '.github/workflows/lint.yml':
         - 'actions/checkout@v7.0.1'
         - 'cargo-bins/cargo-binstall@v1.31.0'
+        - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/pr-comment-django-test-suite.yml':
         - 'dawidd6/action-download-artifact@v28'
         - 'peter-evans/create-or-update-comment@v5.0.0'
@@ -31,12 +32,14 @@ workflows:
         - 'astral-sh/setup-uv@v10.4.2'
         - 'cargo-bins/cargo-binstall@v1.31.0'
         - 'codecov/codecov-action@v7.2.0'
+        - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/rust.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
         - 'astral-sh/setup-uv@v10.4.2'
         - 'cargo-bins/cargo-binstall@v1.31.0'
         - 'codecov/codecov-action@v7.2.0'
+        - 'swatinem/rust-cache@v2.9.3'
 dependencies:
     'actions/attest@v4.2.2':
         ref: 'v4.2.2'
@@ -123,3 +126,8 @@ dependencies:
         commit: 'sha1-e83996d129638aa358a18fbd1dfb82f0b0fb5d3b'
         owner_id: 28156855
         repo_id: 363801746
+    'swatinem/rust-cache@v2.9.3':
+        ref: 'v2.9.3'
+        commit: 'sha1-d1527c8f67ef9af357290475d4af4b0fab8f12e0'
+        owner_id: 580492
+        repo_id: 298565987

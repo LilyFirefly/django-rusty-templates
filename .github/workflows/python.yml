@@ -12,6 +12,8 @@ permissions: {}
 
 env:
   UV_LOCKED: 1
+  # Otherwise `uv run` also builds the project itself, in release mode, before `maturin develop` does.
+  UV_NO_SYNC: 1
 
 # Cancel running jobs for the same workflow and branch.
 concurrency:
@@ -28,8 +30,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ["macos-latest", "ubuntu-latest", "windows-latest"]
+        os: ["ubuntu-latest"]
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.14t"]
+        # GitHub only runs 5 macOS jobs at once, so test the oldest and newest versions there.
+        include:
+          - { os: "macos-latest", python-version: "3.11" }
+          - { os: "macos-latest", python-version: "3.14" }
+          - { os: "windows-latest", python-version: "3.11" }
+          - { os: "windows-latest", python-version: "3.14" }
 
     steps:
     # on Windows, make sure line-endings are consistent for test suite
@@ -64,6 +72,15 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@v10.4.2
 
+    - name: Cache Rust dependencies
+      uses: Swatinem/rust-cache@v2.9.3
+      with:
+        # The Rust workflow also has a `test` job.
+        key: python
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+        # Restoring ~/.cargo/bin can break cargo on macOS: https://github.com/Swatinem/rust-cache/issues/341
+        cache-bin: "false"
+
     - name: Install cargo-binstall
       uses: cargo-bins/cargo-binstall@v1.31.0
 
@@ -72,6 +89,7 @@ jobs:
 
     - name: Install Django Rusty Templates
       run: |
+        uv sync --no-install-project
         cargo llvm-cov show-env --sh > llvm-cov-env.sh
         source llvm-cov-env.sh
         uv run maturin develop
@@ -117,6 +135,11 @@ jobs:
         ref: main
         persist-credentials: false
 
+    - name: Build django-rusty-templates (main)
+      run: |
+        uv sync --no-install-project
+        uv run maturin develop
+
     - name: Run Django test suite (main)
       run: uv run scripts/run_django_test_suite.py --parsed-output main_test_output
 
@@ -127,7 +150,9 @@ jobs:
         persist-credentials: false
 
     - name: Re-build django-rusty-templates (current branch)
-      run: uv run maturin develop
+      run: |
+        uv sync --no-install-project
+        uv run maturin develop
 
     - name: Run Django test suite (current branch)
       run: uv run scripts/run_django_test_suite.py --parsed-output branch_test_output --reapply-patch
