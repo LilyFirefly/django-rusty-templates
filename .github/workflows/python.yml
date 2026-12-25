@@ -28,8 +28,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ["macos-latest", "ubuntu-latest", "windows-latest"]
+        os: ["ubuntu-latest"]
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.14t"]
+        include:
+          - { os: "macos-latest", python-version: "3.11" }
+          - { os: "macos-latest", python-version: "3.14" }
+          - { os: "windows-latest", python-version: "3.11" }
+          - { os: "windows-latest", python-version: "3.14" }
 
     steps:
     # on Windows, make sure line-endings are consistent for test suite
@@ -64,6 +69,12 @@ jobs:
     - name: Install uv
       uses: astral-sh/setup-uv@v10.4.2
 
+    - name: Cache Rust dependencies
+      uses: Swatinem/rust-cache@v2.9.3
+      with:
+        key: python
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+
     - name: Install cargo-binstall
       uses: cargo-bins/cargo-binstall@v1.31.0
 
@@ -74,17 +85,17 @@ jobs:
       run: |
         cargo llvm-cov show-env --sh > llvm-cov-env.sh
         source llvm-cov-env.sh
-        uv run maturin develop
+        uv run --only-dev maturin develop
 
     - name: Build translation files
       run: |
-        uv run -m django compilemessages
+        uv run --only-dev -m django compilemessages
 
     - name: Test with pytest
       run: |
         cargo llvm-cov show-env --sh > llvm-cov-env.sh
         source llvm-cov-env.sh
-        uv run pytest --cov --cov-report=xml
+        uv run --only-dev pytest --cov --cov-report=xml
 
     - name: Get rust coverage report
       run: |
@@ -117,8 +128,11 @@ jobs:
         ref: main
         persist-credentials: false
 
+    - name: Build django-rusty-templates (main)
+      run: uv run --only-dev maturin develop
+
     - name: Run Django test suite (main)
-      run: uv run scripts/run_django_test_suite.py --parsed-output main_test_output
+      run: uv run --only-dev scripts/run_django_test_suite.py --parsed-output main_test_output
 
     - name: Checkout current branch
       uses: actions/checkout@v7.0.1
@@ -127,10 +141,10 @@ jobs:
         persist-credentials: false
 
     - name: Re-build django-rusty-templates (current branch)
-      run: uv run maturin develop
+      run: uv run --only-dev maturin develop
 
     - name: Run Django test suite (current branch)
-      run: uv run scripts/run_django_test_suite.py --parsed-output branch_test_output --reapply-patch
+      run: uv run --only-dev scripts/run_django_test_suite.py --parsed-output branch_test_output --reapply-patch
 
     - name: Compare test suites & generate comment
       id: generate-comment
