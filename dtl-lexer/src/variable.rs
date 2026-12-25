@@ -252,12 +252,12 @@ impl<'t> FilterLexer<'t> {
         self.rest = &self.rest[start..];
 
         let end = filter
-            .find(|c: char| !c.is_xid_continue())
+            .find(|c: char| !UnicodeXID::is_xid_continue(c))
             .unwrap_or(filter.len());
         let filter = &filter[..end];
 
         match filter.chars().next() {
-            Some(c) if c.is_xid_start() => {
+            Some(c) if UnicodeXID::is_xid_start(c) => {
                 let at = (self.offset, end);
                 self.offset += end;
                 self.rest = &self.rest[end..];
