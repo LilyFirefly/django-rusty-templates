@@ -87,7 +87,7 @@ def test_cycle_tags_advance_independently(assert_render):
 def test_cycle_missing_argument_error(assert_parse_error):
     assert_parse_error(
         template="{% cycle %}",
-        django_message="'cycle' tag requires at least two arguments",
+        django_message=snapshot("'cycle' tag requires at least two arguments"),
         rusty_message=snapshot("""\
   × Expected two or more arguments
    ╭────
@@ -102,7 +102,7 @@ def test_cycle_missing_argument_error(assert_parse_error):
 def test_cycle_single_literal_error(assert_parse_error):
     assert_parse_error(
         template='{% cycle "a" %}',
-        django_message="No named cycles in template. '\"a\"' is not defined",
+        django_message=snapshot("No named cycles in template. '\"a\"' is not defined"),
         rusty_message=snapshot("""\
   × Expected two or more arguments
    ╭────
@@ -117,7 +117,7 @@ def test_cycle_single_literal_error(assert_parse_error):
 def test_cycle_comma_separated_values_error(assert_parse_error):
     assert_parse_error(
         template="{% cycle a,b,c as foo %}{% cycle bar %}",
-        django_message="Could not parse the remainder: ',b,c' from 'a,b,c'",
+        django_message=snapshot("Could not parse the remainder: ',b,c' from 'a,b,c'"),
         rusty_message=snapshot("""\
   × Could not parse the remainder
    ╭────
@@ -132,7 +132,9 @@ def test_cycle_comma_separated_values_error(assert_parse_error):
 def test_unknown_named_cycle_error(assert_parse_error):
     assert_parse_error(
         template="{% cycle missing %}",
-        django_message="No named cycles in template. 'missing' is not defined",
+        django_message=snapshot(
+            "No named cycles in template. 'missing' is not defined"
+        ),
         rusty_message=snapshot("""\
   × Named cycle 'missing' does not exist
    ╭────
@@ -330,7 +332,7 @@ def test_silent_named_cycle_sets_context_variable(assert_render):
 def test_invalid_cycle_flag_error(assert_parse_error):
     assert_parse_error(
         template="{% cycle 'a' 'b' 'c' as abc invalid_flag %}",
-        django_message=(
+        django_message=snapshot(
             "Only 'silent' flag is allowed after cycle's name, not 'invalid_flag'."
         ),
         rusty_message=snapshot("""\
@@ -393,7 +395,7 @@ def test_named_cycle_can_be_called_silent(assert_render):
 def test_unknown_named_cycle_after_definition_error(assert_parse_error):
     assert_parse_error(
         template=("{% cycle 'a' 'b' as existing %}{% cycle missing %}"),
-        django_message="Named cycle 'missing' does not exist",
+        django_message=snapshot("Named cycle 'missing' does not exist"),
         rusty_message=snapshot("""\
   × Named cycle 'missing' does not exist
    ╭────
@@ -488,7 +490,7 @@ def test_unknown_named_cycle_inside_loop_error(assert_parse_error):
             "{% cycle undefined %}{{ cycler }}"
             "{% endfor %}"
         ),
-        django_message="Named cycle 'undefined' does not exist",
+        django_message=snapshot("Named cycle 'undefined' does not exist"),
         rusty_message=snapshot("""\
   × Named cycle 'undefined' does not exist
    ╭────

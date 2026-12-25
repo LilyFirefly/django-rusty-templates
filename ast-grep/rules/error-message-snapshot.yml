@@ -1,0 +1,13 @@
+id: error-message-snapshot
+language: python
+severity: error
+message: Wrap the message in `snapshot()` so `just python-test --fix` can update it.
+rule:
+  kind: string
+  inside:
+    any:
+      - kind: assignment
+      - kind: keyword_argument
+    regex: ^(django|rusty)_(message|msg)\b
+    # Stops at the call's arguments, so a string already in `snapshot(...)` passes.
+    stopBy: { kind: argument_list }

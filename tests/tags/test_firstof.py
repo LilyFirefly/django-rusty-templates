@@ -59,7 +59,7 @@ def test_firstof_as_variable_name(assert_render):
 def test_firstof_missing_argument_error(assert_parse_error):
     assert_parse_error(
         template="{% firstof %}",
-        django_message="'firstof' statement requires at least one argument",
+        django_message=snapshot("'firstof' statement requires at least one argument"),
         rusty_message=snapshot("""\
   × Expected an argument
    ╭────
@@ -74,7 +74,7 @@ def test_firstof_missing_argument_error(assert_parse_error):
 def test_firstof_incomplete_kwarg_error(assert_parse_error):
     assert_parse_error(
         template="{% firstof a= %}",
-        django_message="Could not parse the remainder: '=' from 'a='",
+        django_message=snapshot("Could not parse the remainder: '=' from 'a='"),
         rusty_message=snapshot("""\
   × Incomplete keyword argument
    ╭────

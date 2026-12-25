@@ -5,6 +5,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.dateformat import format as django_format
 from django.test import override_settings
+from inline_snapshot import snapshot
 
 # Year: 2026, Month: 1 (Jan), Day: 8, Hour: 12
 FIXED_TIME = datetime(2026, 1, 8, 12, 0, 0)
@@ -63,8 +64,8 @@ def test_now_as_variable(assert_render):
 
 def test_now_no_args(assert_parse_error):
     template = "{% now %}"
-    django_message = "'now' statement takes one argument"
-    rusty_message = """\
+    django_message = snapshot("'now' statement takes one argument")
+    rusty_message = snapshot("""\
   × Expected a format string
    ╭────
  1 │ {% now %}
@@ -72,7 +73,7 @@ def test_now_no_args(assert_parse_error):
    ·       ╰── missing format
    ╰────
   help: The 'now' tag requires a format string, like "Y-m-d" or "DATE_FORMAT".
-"""
+""")
     assert_parse_error(
         template=template, django_message=django_message, rusty_message=rusty_message
     )
@@ -80,7 +81,7 @@ def test_now_no_args(assert_parse_error):
 
 def test_now_too_many_args(assert_parse_error):
     template = '{% now "j n Y" extra %}'
-    rusty_message = """\
+    rusty_message = snapshot("""\
   × Unexpected argument after format string
    ╭────
  1 │ {% now "j n Y" extra %}
@@ -88,11 +89,11 @@ def test_now_too_many_args(assert_parse_error):
    ·                  ╰── unexpected argument
    ╰────
   help: If you want to store the result in a variable, use the 'as' keyword.
-"""
+""")
     assert_parse_error(
         template=template,
         rusty_message=rusty_message,
-        django_message="'now' statement takes one argument",
+        django_message=snapshot("'now' statement takes one argument"),
     )
 
 
@@ -108,8 +109,8 @@ def test_now_as_without_name(assert_parse_error):
     template = '{% now "j n Y" as %}'
     assert_parse_error(
         template=template,
-        django_message="'now' statement takes one argument",
-        rusty_message="""\
+        django_message=snapshot("'now' statement takes one argument"),
+        rusty_message=snapshot("""\
   × Expected a variable name after 'as'
    ╭────
  1 │ {% now "j n Y" as %}
@@ -117,7 +118,7 @@ def test_now_as_without_name(assert_parse_error):
    ·                  ╰── expected a variable name here
    ╰────
   help: Provide a name to store the date string, e.g. 'as my_var'
-""",
+"""),
     )
 
 
@@ -125,8 +126,8 @@ def test_now_as_extra_tokens(assert_parse_error):
     template = '{% now "j n Y" as x y %}'
     assert_parse_error(
         template=template,
-        django_message="'now' statement takes one argument",
-        rusty_message="""\
+        django_message=snapshot("'now' statement takes one argument"),
+        rusty_message=snapshot("""\
   × Unexpected argument after variable name
    ╭────
  1 │ {% now "j n Y" as x y %}
@@ -135,7 +136,7 @@ def test_now_as_extra_tokens(assert_parse_error):
    ╰────
   help: The 'now' tag only accepts one variable assignment. Try removing this
         extra argument.
-""",
+"""),
     )
 
 
@@ -271,15 +272,17 @@ def test_now_as_different_name(assert_render):
 def test_now_as_leading_underscore(assert_parse_error):
     assert_parse_error(
         template='{% now "Y" as _now %}{{ _now }}',
-        django_message="Variables and attributes may not begin with underscores: '_now'",
-        rusty_message="""\
+        django_message=snapshot(
+            "Variables and attributes may not begin with underscores: '_now'"
+        ),
+        rusty_message=snapshot("""\
   × Expected a valid variable name
    ╭────
  1 │ {% now "Y" as _now %}{{ _now }}
    ·                         ──┬─
    ·                           ╰── here
    ╰────
-""",
+"""),
     )
 
 
@@ -287,15 +290,17 @@ def test_now_as_leading_underscore(assert_parse_error):
 def test_now_as_single_underscore(assert_parse_error):
     assert_parse_error(
         template='{% now "Y" as _ %}{{ _ }}',
-        django_message="Variables and attributes may not begin with underscores: '_'",
-        rusty_message="""\
+        django_message=snapshot(
+            "Variables and attributes may not begin with underscores: '_'"
+        ),
+        rusty_message=snapshot("""\
   × Expected a valid variable name
    ╭────
  1 │ {% now "Y" as _ %}{{ _ }}
    ·                      ┬
    ·                      ╰── here
    ╰────
-""",
+"""),
     )
 
 
@@ -346,8 +351,8 @@ def test_now_tabs(assert_render):
 def test_now_as_uppercase(assert_parse_error):
     assert_parse_error(
         template='{% now "Y" AS x %}',
-        django_message="'now' statement takes one argument",
-        rusty_message="""\
+        django_message=snapshot("'now' statement takes one argument"),
+        rusty_message=snapshot("""\
   × Unexpected argument after format string
    ╭────
  1 │ {% now "Y" AS x %}
@@ -355,7 +360,7 @@ def test_now_as_uppercase(assert_parse_error):
    ·             ╰── unexpected argument
    ╰────
   help: If you want to store the result in a variable, use the 'as' keyword.
-""",
+"""),
     )
 
 
