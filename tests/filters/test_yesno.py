@@ -71,6 +71,11 @@ def test_yesno_with_variable_argument(assert_render):
     )
 
 
+def test_yesno_escapes_argument(assert_render):
+    template = "{{ a|yesno:b }}{% autoescape off %}{{ a|yesno:b }}{% endautoescape %}"
+    assert_render(template, {"a": True, "b": "<b>,no"}, "&lt;b&gt;<b>")
+
+
 def test_yesno_chained_with_other_filters(assert_render):
     assert_render("{{ value|default:True|yesno:'yes,no' }}", {}, "yes")
 

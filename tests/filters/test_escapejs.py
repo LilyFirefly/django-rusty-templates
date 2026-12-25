@@ -73,6 +73,10 @@ def test_escapejs_missing_value(assert_render):
     assert_render(template, context, "")
 
 
+def test_escapejs_output_is_safe(assert_render):
+    assert_render("{{ a|escapejs|add:'<' }}", {"a": "<"}, r"\u003C<")
+
+
 def test_escapejs_chained_with_lower(assert_render):
     template = "{{ value|lower|escapejs }}"
     context = {"value": "HELLO<WORLD>"}

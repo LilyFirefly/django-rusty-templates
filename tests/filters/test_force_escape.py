@@ -1,3 +1,4 @@
+from django.utils.safestring import mark_safe
 from inline_snapshot import snapshot
 
 
@@ -6,6 +7,11 @@ def test_force_escape(assert_render):
     a = "x&y"
     escaped = "x&amp;y"
     assert_render(template=template, context={"a": a}, expected=escaped)
+
+
+def test_force_escape_safe_string(assert_render):
+    template = "{{ a|force_escape }}"
+    assert_render(template, context={"a": mark_safe("<b>")}, expected="&lt;b&gt;")
 
 
 def test_force_escape_missing_value(assert_render):
