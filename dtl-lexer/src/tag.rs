@@ -77,7 +77,7 @@ pub fn lex_tag(tag: &str, offset: usize) -> Result<Tag, TagLexerError> {
 
     let start = offset + tag.len() - rest.len();
     let tag = trim_end(rest);
-    let Some(tag_len) = tag.find(|c: char| !c.is_xid_continue()) else {
+    let Some(tag_len) = tag.find(|c: char| !UnicodeXID::is_xid_continue(c)) else {
         let at = (start, tag.len());
         let parts = TagParts {
             at: (start + tag.len(), 0),

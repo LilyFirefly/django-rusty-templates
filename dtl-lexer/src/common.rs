@@ -50,7 +50,8 @@ pub fn lex_variable(rest: &str, offset: usize) -> (At, &str, usize) {
                 _ => {}
             },
             _ if in_text.is_some() => {}
-            c if !c.is_xid_continue() && c != '.' && c != '|' && c != ':' && c != '-' => break,
+            '.' | '|' | ':' | '-' => {}
+            c if !UnicodeXID::is_xid_continue(c) => break,
             _ => {}
         }
         end += c.len_utf8();
@@ -136,7 +137,7 @@ pub fn lex_numeric(rest: &str, offset: usize) -> (At, &str, usize) {
 }
 
 pub fn trim_variable(variable: &str) -> &str {
-    match variable.find(|c: char| !c.is_xid_continue() && c != '.' && c != '-') {
+    match variable.find(|c: char| !UnicodeXID::is_xid_continue(c) && c != '.' && c != '-') {
         Some(end) => &variable[..end],
         None => variable,
     }

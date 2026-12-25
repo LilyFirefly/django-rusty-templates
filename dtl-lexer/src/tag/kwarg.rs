@@ -127,7 +127,7 @@ impl<'t> TagElementKwargLexer<'t> {
 
     fn lex_kwarg(&mut self) -> Option<At> {
         let index = self.rest.find('=')?;
-        match self.rest.find(|c: char| !c.is_xid_continue()) {
+        match self.rest.find(|c: char| !UnicodeXID::is_xid_continue(c)) {
             Some(n) if n < index => return None,
             _ => {}
         }
