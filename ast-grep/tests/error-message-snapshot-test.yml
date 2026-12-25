@@ -1,0 +1,8 @@
+id: error-message-snapshot
+valid:
+  - django_message = snapshot("Empty block tag")
+  - assert_parse_error(template="{% %}", django_message=snapshot("Empty block tag"))
+invalid:
+  - django_message = "Empty block tag"
+  - rusty_msg = ("Empty block tag")
+  - assert_parse_error(template=template, django_message="Empty block tag")
