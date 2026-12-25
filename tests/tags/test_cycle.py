@@ -1,5 +1,7 @@
 from inline_snapshot import snapshot
 
+from tests.utils import BrokenDunderStr
+
 # Some tests taken from Django tests suite for cycle tag:
 # https://github.com/django/django/blob/stable/5.2.x/tests/template_tests/syntax_tests/test_cycle.py
 
@@ -221,17 +223,13 @@ def test_cycle_value_resolution_error(assert_render_error):
 
 
 def test_cycle_value_rendering_error(assert_render_error):
-    class Unstringable:
-        def __str__(self):
-            raise ValueError("cycle rendering error")
-
     assert_render_error(
         template="{% cycle value 'fallback' %}",
-        context={"value": Unstringable()},
-        exception=ValueError,
-        django_message=snapshot("cycle rendering error"),
+        context={"value": BrokenDunderStr()},
+        exception=ZeroDivisionError,
+        django_message=snapshot("division by zero"),
         rusty_message=snapshot("""\
-  × cycle rendering error
+  × division by zero
    ╭────
  1 │ {% cycle value 'fallback' %}
    ·          ──┬──
@@ -262,17 +260,13 @@ def test_named_cycle_value_resolution_error(assert_render_error):
 
 
 def test_named_cycle_value_rendering_error(assert_render_error):
-    class Unstringable:
-        def __str__(self):
-            raise ValueError("cycle rendering error")
-
     assert_render_error(
         template="{% cycle value 'fallback' as current %}",
-        context={"value": Unstringable()},
-        exception=ValueError,
-        django_message=snapshot("cycle rendering error"),
+        context={"value": BrokenDunderStr()},
+        exception=ZeroDivisionError,
+        django_message=snapshot("division by zero"),
         rusty_message=snapshot("""\
-  × cycle rendering error
+  × division by zero
    ╭────
  1 │ {% cycle value 'fallback' as current %}
    ·          ──┬──

@@ -8,6 +8,7 @@ from django.template.exceptions import TemplateDoesNotExist
 from django.utils.translation import gettext_lazy
 from django_rusty_templates import RustyTemplates
 from inline_snapshot import snapshot
+from tests.utils import BrokenDunderStr
 from ..conftest import locmem_config
 
 
@@ -707,14 +708,10 @@ def test_block_super_as_argument_no_extends_no_block(assert_render_error):
 
 
 def test_block_super_py_error_in_parent_block(assert_render_error):
-    class Broken:
-        def __str__(self):
-            raise TypeError("Broken __str__")
-
     template = "{% extends 'broken_base.txt' %}{% block broken %}{{ block.super }}{% endblock broken %}"
-    django_message = snapshot("Broken __str__")
+    django_message = snapshot("division by zero")
     rusty_message = snapshot("""\
-  × Broken __str__
+  × division by zero
    ╭────
  1 │ {% block broken %}{{ missing|default:missing }}{% endblock broken %}
    ·                      ───┬───
@@ -723,8 +720,8 @@ def test_block_super_py_error_in_parent_block(assert_render_error):
 """)
     assert_render_error(
         template=template,
-        context={"missing": Broken()},
-        exception=TypeError,
+        context={"missing": BrokenDunderStr()},
+        exception=ZeroDivisionError,
         django_message=django_message,
         rusty_message=rusty_message,
     )
