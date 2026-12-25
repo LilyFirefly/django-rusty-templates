@@ -1,4 +1,4 @@
-use memchr::memchr2_iter;
+use memchr::{memchr_iter, memchr2_iter};
 
 use crate::python_compat::trim;
 use crate::types::{At, TemplateString};
@@ -70,29 +70,26 @@ impl<'t> Lexer<'t> {
             _ => return None,
         };
         let content = &self.rest.as_bytes()[start + START_TAG_LEN..];
-        // TODO: ignore newline when support for Django 6.1 is targeted
+        // TODO: let only `{% %}` span lines when Django 6.2 is supported, https://code.djangoproject.com/ticket/35899
         let n = memchr2_iter(b'}', b'\n', content)
             .find(|&n| content[n] == b'\n' || (n > 0 && content[n - 1] == end_byte))
             .filter(|&n| content[n] == b'}')?;
         Some((kind, START_TAG_LEN + n + 1))
     }
 
-    fn lex_text_or_tag(&mut self) -> Token {
+    fn lex_token(&mut self) -> Token {
         let rest = self.rest;
-        let (kind, len) = if let Some(tag) = self.next_tag.take() {
-            tag
-        } else {
-            let tag = rest
-                .match_indices('{')
-                .find_map(|(start, _)| Some((start, self.closed_tag_at(start)?)));
-            match tag {
-                Some((0, tag)) => tag,
-                Some((start, tag)) => {
-                    self.next_tag = Some(tag);
-                    (TokenKind::Text, start)
-                }
-                None => (TokenKind::Text, rest.len()),
+        let next_tag = self.next_tag.take().map(|tag| (0, tag)).or_else(|| {
+            memchr_iter(b'{', rest.as_bytes())
+                .find_map(|start| Some((start, self.closed_tag_at(start)?)))
+        });
+        let (kind, len) = match next_tag {
+            Some((0, tag)) => tag,
+            Some((start, tag)) => {
+                self.next_tag = Some(tag);
+                (TokenKind::Text, start)
             }
+            None => (TokenKind::Text, rest.len()),
         };
         let token = Token::new(kind, (self.offset, len));
         self.rest = &rest[len..];
@@ -101,7 +98,7 @@ impl<'t> Lexer<'t> {
     }
 
     fn lex_verbatim(&mut self, verbatim: &'t str) -> Token {
-        let token = self.lex_text_or_tag();
+        let token = self.lex_token();
         if token.kind == TokenKind::Tag
             && trim(token.content(self.template)).strip_prefix("end") == Some(verbatim)
         {
@@ -121,7 +118,7 @@ impl Iterator for Lexer<'_> {
         }
         Some(match self.verbatim {
             None => {
-                let token = self.lex_text_or_tag();
+                let token = self.lex_token();
                 if token.kind == TokenKind::Tag {
                     let verbatim = trim(token.content(self.template));
                     if verbatim == "verbatim" || verbatim.starts_with("verbatim ") {
