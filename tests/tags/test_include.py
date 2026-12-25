@@ -566,8 +566,10 @@ def test_relative_outside_file_hierarchy(template_engine):
     with pytest.raises(TemplateSyntaxError) as exc_info:
         template_engine.get_template(template)
 
-    django_message = f"The relative path ''../../outside.txt'' points outside the file hierarchy that template '{template}' is in."
-    rusty_message = """\
+    django_message = snapshot(
+        "The relative path ''../../outside.txt'' points outside the file hierarchy that template 'nested/outside_hierarchy.txt' is in."
+    )
+    rusty_message = snapshot("""\
   × The relative path '../../outside.txt' points outside the file hierarchy
   │ that template 'nested/outside_hierarchy.txt' is in.
    ╭─[nested/outside_hierarchy.txt:1:13]
@@ -575,7 +577,7 @@ def test_relative_outside_file_hierarchy(template_engine):
    ·             ────────┬────────
    ·                     ╰── relative path
    ╰────
-"""
+""")
 
     if template_engine.name == "django":
         assert str(exc_info.value) == django_message
@@ -591,8 +593,10 @@ def test_relative_outside_file_hierarchy_variable(template_engine):
     with pytest.raises(TemplateSyntaxError) as exc_info:
         template.render({"path": relative_path})
 
-    django_message = f"The relative path '{relative_path}' points outside the file hierarchy that template '{template_path}' is in."
-    rusty_message = """\
+    django_message = snapshot(
+        "The relative path '../../outside.txt' points outside the file hierarchy that template 'nested/outside_hierarchy2.txt' is in."
+    )
+    rusty_message = snapshot("""\
   × The relative path '../../outside.txt' points outside the file hierarchy
   │ that template 'nested/outside_hierarchy2.txt' is in.
    ╭─[nested/outside_hierarchy2.txt:1:12]
@@ -600,7 +604,7 @@ def test_relative_outside_file_hierarchy_variable(template_engine):
    ·            ──┬─
    ·              ╰── relative path
    ╰────
-"""
+""")
 
     if template_engine.name == "django":
         assert str(exc_info.value) == django_message
@@ -616,8 +620,10 @@ def test_relative_outside_top_level(template_engine):
     with pytest.raises(TemplateSyntaxError) as exc_info:
         template.render({"path": relative_path})
 
-    django_message = f"The relative path '{relative_path}' points outside the file hierarchy that template '{template_path}' is in."
-    rusty_message = """\
+    django_message = snapshot(
+        "The relative path '../outside.txt' points outside the file hierarchy that template 'outside_hierarchy.txt' is in."
+    )
+    rusty_message = snapshot("""\
   × The relative path '../outside.txt' points outside the file hierarchy that
   │ template 'outside_hierarchy.txt' is in.
    ╭─[outside_hierarchy.txt:1:12]
@@ -625,7 +631,7 @@ def test_relative_outside_top_level(template_engine):
    ·            ──┬─
    ·              ╰── relative path
    ╰────
-"""
+""")
 
     if template_engine.name == "django":
         assert str(exc_info.value) == django_message
@@ -757,15 +763,15 @@ def test_include_missing_template_variable_list(assert_render_error):
 
 def test_include_numeric(template_engine):
     template = "{% include 1 %}"
-    django_message = "'int' object is not iterable"
-    rusty_message = """\
+    django_message = snapshot("'int' object is not iterable")
+    rusty_message = snapshot("""\
   × Included template name must be a string or iterable of strings.
    ╭────
  1 │ {% include 1 %}
    ·            ┬
    ·            ╰── invalid template name
    ╰────
-"""
+""")
 
     if template_engine.name == "rusty":
         with pytest.raises(TemplateSyntaxError) as exc_info:
@@ -884,15 +890,15 @@ def test_include_missing_relative_template(assert_render_error):
 
 def test_include_bool_filter_false(template_engine):
     template = "{% for a in b %}{% include forloop.last %}{% endfor %}"
-    django_message = "No template names provided"
-    rusty_message = """\
+    django_message = snapshot("No template names provided")
+    rusty_message = snapshot("""\
   × Included template name must be a string or iterable of strings.
    ╭────
  1 │ {% for a in b %}{% include forloop.last %}{% endfor %}
    ·                            ──────┬─────
    ·                                  ╰── invalid template name: False
    ╰────
-"""
+""")
     template = template_engine.from_string(template)
 
     if template_engine.name == "django":
@@ -910,14 +916,14 @@ def test_include_bool_filter_false(template_engine):
 
 def test_include_translated(template_engine):
     template = "{% include _('basic.txt') %}"
-    rusty_message = """\
+    rusty_message = snapshot("""\
   × Included template name cannot be a translatable string.
    ╭────
  1 │ {% include _('basic.txt') %}
    ·            ───────┬──────
    ·                   ╰── invalid template name
    ╰────
-"""
+""")
 
     if template_engine.name == "rusty":
         with pytest.raises(TemplateSyntaxError) as exc_info:
@@ -936,14 +942,14 @@ def test_include_translated(template_engine):
 
 def test_include_translated_variable(template_engine):
     template = "{% include translated %}"
-    rusty_message = """\
+    rusty_message = snapshot("""\
   × Included template name cannot be a translatable string.
    ╭────
  1 │ {% include translated %}
    ·            ─────┬────
    ·                 ╰── invalid template name: 'basic.txt'
    ╰────
-"""
+""")
 
     context = {"translated": gettext_lazy("basic.txt")}
     template = template_engine.from_string(template)
