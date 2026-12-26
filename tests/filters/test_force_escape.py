@@ -1,4 +1,7 @@
+from django.utils.safestring import mark_safe
 from inline_snapshot import snapshot
+
+from tests.utils import BrokenDunderStr
 
 
 def test_force_escape(assert_render):
@@ -6,6 +9,11 @@ def test_force_escape(assert_render):
     a = "x&y"
     escaped = "x&amp;y"
     assert_render(template=template, context={"a": a}, expected=escaped)
+
+
+def test_force_escape_safe_string(assert_render):
+    template = "{{ a|force_escape }}"
+    assert_render(template, context={"a": mark_safe("<b>")}, expected="&lt;b&gt;")
 
 
 def test_force_escape_missing_value(assert_render):
@@ -100,3 +108,20 @@ def test_chaining_in_autoescape_off(assert_render):
     a = "a < b"
     escaped = "a &lt b"
     assert_render(template=template, context={"a": a}, expected=escaped)
+
+
+def test_force_escape_invalid_str_method(assert_render_error):
+    assert_render_error(
+        template="{{ broken|force_escape }}",
+        context={"broken": BrokenDunderStr()},
+        exception=ZeroDivisionError,
+        django_message=snapshot("division by zero"),
+        rusty_message=snapshot("""\
+  × division by zero
+   ╭────
+ 1 │ {{ broken|force_escape }}
+   ·    ───┬──
+   ·       ╰── here
+   ╰────
+"""),
+    )

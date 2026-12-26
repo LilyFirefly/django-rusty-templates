@@ -798,10 +798,10 @@ impl ResolveFilter for EscapejsFilter {
         let ResolveContent::Content(content) = variable else {
             return Ok(variable);
         };
-        let content = content
-            .resolve_string(py, template, context)?
-            .map_content(|content| Cow::Owned(escapejs(&content)));
-        Ok(ResolveContent::Content(content))
+        let content = escapejs(content.resolve_string(py, template, context)?.as_raw());
+        Ok(ResolveContent::Content(Content::String(
+            ContentString::HtmlSafe(content.into()),
+        )))
     }
 }
 
@@ -856,6 +856,13 @@ impl ResolveFilter for ForceEscapeFilter {
             // We want to re-run the escape filter even if the content has already been resolved to safe HTML
             ResolveContent::Content(Content::String(ContentString::HtmlSafe(c))) => {
                 ResolveContent::Content(Content::String(ContentString::String(c)))
+            }
+            ResolveContent::Content(Content::Py(PyContent { content, at })) => {
+                let content = content
+                    .str()
+                    .map_err(|error| error.annotate(py, at, "here", template))?
+                    .extract::<String>()?;
+                ResolveContent::Content(content.into_content())
             }
             other => other,
         };
@@ -1425,7 +1432,9 @@ impl ResolveFilter for YesnoFilter {
             content @ ResolveContent::Missing(_) => return Ok(content),
         };
 
-        Ok(ResolveContent::Content(result.to_string().into_content()))
+        Ok(ResolveContent::Content(Content::String(
+            ContentString::HtmlUnsafe(result.to_string().into()),
+        )))
     }
 }
 
