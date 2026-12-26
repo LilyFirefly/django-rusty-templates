@@ -1,12 +1,8 @@
+use memchr::{memchr_iter, memchr2_iter};
+
 use crate::python_compat::trim;
 use crate::types::{At, TemplateString};
 use crate::{DelimitedToken, END_TAG_LEN, START_TAG_LEN};
-
-enum EndTag {
-    Variable,
-    Tag,
-    Comment,
-}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum TokenKind {
@@ -23,32 +19,8 @@ pub struct Token {
 }
 
 impl Token {
-    fn text(at: At) -> Self {
-        Self {
-            at,
-            kind: TokenKind::Text,
-        }
-    }
-
-    fn variable(at: At) -> Self {
-        Self {
-            at,
-            kind: TokenKind::Variable,
-        }
-    }
-
-    fn tag(at: At) -> Self {
-        Self {
-            at,
-            kind: TokenKind::Tag,
-        }
-    }
-
-    fn comment(at: At) -> Self {
-        Self {
-            at,
-            kind: TokenKind::Comment,
-        }
+    const fn new(kind: TokenKind, at: At) -> Self {
+        Self { kind, at }
     }
 }
 
@@ -76,6 +48,7 @@ pub struct Lexer<'t> {
     rest: &'t str,
     offset: usize,
     verbatim: Option<&'t str>,
+    next_tag: Option<(TokenKind, usize)>,
 }
 
 impl<'t> Lexer<'t> {
@@ -85,59 +58,43 @@ impl<'t> Lexer<'t> {
             rest: template.0,
             offset: 0,
             verbatim: None,
+            next_tag: None,
         }
     }
 
-    fn lex_text(&mut self, skip: usize) -> Token {
-        let rest = &self.rest[skip..];
-        let next_tag = rest.find("{%");
-        let next_variable = rest.find("{{");
-        let next_comment = rest.find("{#");
-        let next = [next_tag, next_variable, next_comment]
-            .iter()
-            .filter_map(|n| *n)
-            .min();
-        let len = next.map_or(self.rest.len(), |n| skip + n);
-        self.rest = &self.rest[len..];
-        let at = (self.offset, len);
-        self.offset += len;
-        Token::text(at)
-    }
-
-    fn lex_tag(&mut self, end_tag: EndTag) -> Token {
-        let end_str = match end_tag {
-            EndTag::Variable => "}}",
-            EndTag::Tag => "%}",
-            EndTag::Comment => "#}",
+    fn closed_tag_at(&self, start: usize) -> Option<(TokenKind, usize)> {
+        let (kind, end_byte) = match self.rest.get(start..start + START_TAG_LEN)? {
+            "{{" => (TokenKind::Variable, b'}'),
+            "{%" => (TokenKind::Tag, b'%'),
+            "{#" => (TokenKind::Comment, b'#'),
+            _ => return None,
         };
-        // This can be removed if https://code.djangoproject.com/ticket/35899 lands
-        let line = self
-            .rest
-            .split_once('\n')
-            .map_or(self.rest, |(line, _)| line);
-        let Some(n) = line[START_TAG_LEN..].find(end_str) else {
-            // Not closed on this line: treat the `{` as text and retry from the next character.
-            return self.lex_text(1);
-        };
-        let len = START_TAG_LEN + n + end_str.len();
-        self.rest = &self.rest[len..];
-
-        let at = (self.offset, len);
-        self.offset += len;
-        match end_tag {
-            EndTag::Variable => Token::variable(at),
-            EndTag::Tag => Token::tag(at),
-            EndTag::Comment => Token::comment(at),
-        }
+        let content = &self.rest.as_bytes()[start + START_TAG_LEN..];
+        // TODO: let only `{% %}` span lines when Django 6.2 is supported, https://code.djangoproject.com/ticket/35899
+        let n = memchr2_iter(b'}', b'\n', content)
+            .find(|&n| content[n] == b'\n' || (n > 0 && content[n - 1] == end_byte))
+            .filter(|&n| content[n] == b'}')?;
+        Some((kind, START_TAG_LEN + n + 1))
     }
 
     fn lex_token(&mut self) -> Token {
-        match self.rest.get(..START_TAG_LEN) {
-            Some("{{") => self.lex_tag(EndTag::Variable),
-            Some("{%") => self.lex_tag(EndTag::Tag),
-            Some("{#") => self.lex_tag(EndTag::Comment),
-            _ => self.lex_text(0),
-        }
+        let rest = self.rest;
+        let next_tag = self.next_tag.take().map(|tag| (0, tag)).or_else(|| {
+            memchr_iter(b'{', rest.as_bytes())
+                .find_map(|start| Some((start, self.closed_tag_at(start)?)))
+        });
+        let (kind, len) = match next_tag {
+            Some((0, tag)) => tag,
+            Some((start, tag)) => {
+                self.next_tag = Some(tag);
+                (TokenKind::Text, start)
+            }
+            None => (TokenKind::Text, rest.len()),
+        };
+        let token = Token::new(kind, (self.offset, len));
+        self.rest = &rest[len..];
+        self.offset += len;
+        token
     }
 
     fn lex_verbatim(&mut self, verbatim: &'t str) -> Token {
@@ -148,7 +105,7 @@ impl<'t> Lexer<'t> {
             self.verbatim = None;
             return token;
         }
-        Token::text(token.at)
+        Token::new(TokenKind::Text, token.at)
     }
 }
 
@@ -180,10 +137,11 @@ mod tests {
 
     #[test]
     fn test_trimmed_at_doesnt_panic() {
-        assert_eq!(Token::text((34, 1)).trimmed_at(), (34, 1));
-        assert_eq!(Token::text((34, 20)).trimmed_at(), (34, 20));
-        assert_eq!(Token::tag((34, 5)).trimmed_at(), (36, 1));
-        assert_eq!(Token::variable((34, 5)).trimmed_at(), (36, 1));
-        assert_eq!(Token::comment((34, 5)).trimmed_at(), (36, 1));
+        let trimmed_at = |kind, at| Token::new(kind, at).trimmed_at();
+        assert_eq!(trimmed_at(TokenKind::Text, (34, 1)), (34, 1));
+        assert_eq!(trimmed_at(TokenKind::Text, (34, 20)), (34, 20));
+        assert_eq!(trimmed_at(TokenKind::Tag, (34, 5)), (36, 1));
+        assert_eq!(trimmed_at(TokenKind::Variable, (34, 5)), (36, 1));
+        assert_eq!(trimmed_at(TokenKind::Comment, (34, 5)), (36, 1));
     }
 }
