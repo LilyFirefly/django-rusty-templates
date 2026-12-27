@@ -425,6 +425,7 @@ source = "git+https://github.com/UnknownPlatypus/djangofmt?tag=corpus-v1.0.0#01e
 name = "dtl-lexer"
 version = "0.1.0"
 dependencies = [
+ "memchr",
  "miette",
  "num-bigint",
  "thiserror",

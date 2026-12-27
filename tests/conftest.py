@@ -10,24 +10,13 @@ all_engines = pytest.fixture(params=["rusty", "django"])
 all_engines_nocache = pytest.fixture(params=["rusty_nocache", "django_nocache"])
 
 
-def _merge_text(tokens):
-    # FIXME: delete me once rusty stops restarting text after an unclosed tag.
-    merged = []
-    for token_type, source in tokens:
-        if token_type == "TEXT" and merged and merged[-1][0] == "TEXT":
-            merged[-1] = ("TEXT", merged[-1][1] + source)
-        else:
-            merged.append((token_type, source))
-    return merged
-
-
 def assert_same_tokens(template):
     """Rusty's core lexer splits `template` into the same tokens as Django's."""
     django = [
         (token.token_type.name, template[slice(*token.position)])
         for token in DebugLexer(template).tokenize()
     ]
-    assert _merge_text(_lex(template)) == _merge_text(django)
+    assert _lex(template) == django
 
 
 @all_engines
