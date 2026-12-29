@@ -32,7 +32,7 @@ use crate::types::Variable;
 static GETTEXT: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 /// Helper function to translate a string using Django's gettext
-pub fn gettext(py: Python<'_>, text: &str) -> PyResult<String> {
+pub fn gettext<'py>(py: Python<'py>, text: impl IntoPyObject<'py>) -> PyResult<String> {
     let get_text = GETTEXT.import(py, "django.utils.translation", "gettext")?;
     get_text.call1((text,))?.extract::<String>()
 }
