@@ -16,7 +16,7 @@ workflows:
         - 'actions/setup-python@v7.1.0'
         - 'astral-sh/setup-uv@v10.4.2'
         - 'codspeedhq/action@v5.8.3'
-        - 'moonrepo/setup-rust@v1.3.0'
+        - 'titon/setup-rust@v1.3.1'
     '.github/workflows/lint.yml':
         - 'actions/checkout@v7.0.1'
         - 'cargo-bins/cargo-binstall@v1.31.0'
@@ -106,11 +106,6 @@ dependencies:
         commit: 'sha1-a92c7ae74cf1df8810783758581e485ac3aaa309'
         owner_id: 9713907
         repo_id: 239218448
-    'moonrepo/setup-rust@v1.3.0':
-        ref: 'v1.3.0'
-        commit: 'sha1-abb2d32350334249b178c401e5ec5836e0cd88d3'
-        owner_id: 102833400
-        repo_id: 628406248
     'peter-evans/create-or-update-comment@v5.0.0':
         ref: 'v5.0.0'
         commit: 'sha1-e8674b075228eee787fea43ef493e45ece1004c9'
@@ -131,3 +126,8 @@ dependencies:
         commit: 'sha1-d1527c8f67ef9af357290475d4af4b0fab8f12e0'
         owner_id: 580492
         repo_id: 298565987
+    'titon/setup-rust@v1.3.1':
+        ref: 'v1.3.1'
+        commit: 'sha1-b64bf16f30cb14b28815805a8e5006745f32b2cf'
+        owner_id: 102833400
+        repo_id: 628406248
