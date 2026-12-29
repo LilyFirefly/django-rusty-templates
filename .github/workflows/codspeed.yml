@@ -38,7 +38,7 @@ jobs:
           python-version: "3.14"
 
       - name: Setup rust toolchain, cache and cargo-codspeed binary
-        uses: moonrepo/setup-rust@v1.3.0
+        uses: titon/setup-rust@v1.3.1
         with:
           channel: stable
           cache-target: release
