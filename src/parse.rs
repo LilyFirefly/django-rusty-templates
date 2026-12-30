@@ -1272,6 +1272,8 @@ pub enum ParseError {
     TooManyPositionalArguments {
         #[label("here")]
         at: SourceSpan,
+        #[help]
+        help: Option<&'static str>,
     },
     #[error("Unexpected keyword argument")]
     UnexpectedKeywordArgument {
@@ -2040,6 +2042,7 @@ impl<'t, 'py> Parser<'t, 'py> {
                     if !context.varargs && index == params_count {
                         return Err(ParseError::TooManyPositionalArguments {
                             at: token.at.into(),
+                            help: None,
                         });
                     }
                     let element = token.parse(self)?;
@@ -2413,6 +2416,7 @@ impl<'t, 'py> Parser<'t, 'py> {
         if let Some(token) = lexer.next().transpose().map_err(ParseError::from)? {
             return Err(ParseError::TooManyPositionalArguments {
                 at: token.at.into(),
+                help: None,
             }
             .into());
         }
@@ -2678,6 +2682,7 @@ impl<'t, 'py> Parser<'t, 'py> {
         if let Some(token) = lexer.next().transpose().map_err(ParseError::from)? {
             return Err(ParseError::TooManyPositionalArguments {
                 at: token.at.into(),
+                help: Some("Valid options are 'noop', 'context \"xxx\"' and 'as VAR'"),
             });
         }
 
