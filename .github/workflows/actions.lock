@@ -23,7 +23,7 @@ workflows:
         - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/pr-comment-django-test-suite.yml':
         - 'dawidd6/action-download-artifact@v28'
-        - 'peter-evans/create-or-update-comment@v5.0.1'
+        - 'peter-evans/create-or-update-comment@v5.0.2'
         - 'peter-evans/find-comment@v4.0.1'
     '.github/workflows/python.yml':
         - 'actions/checkout@v7.0.1'
@@ -106,9 +106,9 @@ dependencies:
         commit: 'sha1-a92c7ae74cf1df8810783758581e485ac3aaa309'
         owner_id: 9713907
         repo_id: 239218448
-    'peter-evans/create-or-update-comment@v5.0.1':
-        ref: 'v5.0.1'
-        commit: 'sha1-ee1792e7f5fa94c6de14b15cce9615664734c35d'
+    'peter-evans/create-or-update-comment@v5.0.2':
+        ref: 'v5.0.2'
+        commit: 'sha1-e9ce7558a3004160b6faead2e02f5b034f67f4ce'
         owner_id: 18365890
         repo_id: 223708643
     'peter-evans/find-comment@v4.0.1':
