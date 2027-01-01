@@ -2,7 +2,7 @@ import sys
 import pytest
 from inline_snapshot import snapshot
 
-from django.template import VariableDoesNotExist, TemplateSyntaxError
+from django.template import VariableDoesNotExist
 
 
 @pytest.mark.parametrize(
@@ -139,26 +139,25 @@ def test_divisibleby_zero_division_variable(assert_render_error):
     )
 
 
-def test_divisibleby_zero_division_literal(template_engine):
+def test_divisibleby_zero_division_literal(assert_mixed_error):
     if sys.version_info >= (3, 14):
-        django_error = "division by zero"
+        django_error = snapshot("division by zero")
     else:
-        django_error = "integer modulo by zero"
+        django_error = snapshot("integer modulo by zero")
 
-    template = "{{ 10|divisibleby:0 }}"
-
-    if template_engine.name.startswith("rusty"):
-        with pytest.raises(TemplateSyntaxError) as exc_info:
-            template_engine.from_string(template)
-        assert "Invalid divisibility check: cannot divide by zero" in str(
-            exc_info.value
-        )
-    else:
-        # Django succeeds at parse time, fails at render time
-        t = template_engine.from_string(template)
-        with pytest.raises(ZeroDivisionError) as exc_info:
-            t.render({})
-        assert str(exc_info.value) == django_error
+    assert_mixed_error(
+        template="{{ 10|divisibleby:0 }}",
+        django_exception=ZeroDivisionError,
+        django_message=django_error,
+        rusty_message=snapshot("""\
+  × Invalid divisibility check: cannot divide by zero
+   ╭────
+ 1 │ {{ 10|divisibleby:0 }}
+   ·                   ┬
+   ·                   ╰── here
+   ╰────
+"""),
+    )
 
 
 def test_divisibleby_no_argument(assert_parse_error):
@@ -224,26 +223,25 @@ def test_divisibleby_error_invalid_arg_type(assert_render_error):
     )
 
 
-def test_divisibleby_right_zero_negative_literal(template_engine):
+def test_divisibleby_right_zero_negative_literal(assert_mixed_error):
     if sys.version_info >= (3, 14):
-        django_error = "division by zero"
+        django_error = snapshot("division by zero")
     else:
-        django_error = "integer modulo by zero"
+        django_error = snapshot("integer modulo by zero")
 
-    template = "{{ 10|divisibleby:-0 }}"
-
-    if template_engine.name.startswith("rusty"):
-        with pytest.raises(TemplateSyntaxError) as exc_info:
-            template_engine.from_string(template)
-        assert "Invalid divisibility check: cannot divide by zero" in str(
-            exc_info.value
-        )
-    else:
-        # Django succeeds at parse time, fails at render time
-        t = template_engine.from_string(template)
-        with pytest.raises(ZeroDivisionError) as exc_info:
-            t.render({})
-        assert str(exc_info.value) == django_error
+    assert_mixed_error(
+        template="{{ 10|divisibleby:-0 }}",
+        django_exception=ZeroDivisionError,
+        django_message=django_error,
+        rusty_message=snapshot("""\
+  × Invalid divisibility check: cannot divide by zero
+   ╭────
+ 1 │ {{ 10|divisibleby:-0 }}
+   ·                   ─┬
+   ·                    ╰── here
+   ╰────
+"""),
+    )
 
 
 def test_divisibleby_arg_variable(assert_render):

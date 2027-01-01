@@ -539,52 +539,40 @@ def test_extends_unexpected_endblock(assert_parse_error):
     )
 
 
-def test_extends_int(template_engine):
-    template = "{% extends 1 %}"
-
-    if template_engine.name == "rusty":
-        with pytest.raises(TemplateSyntaxError) as exc_info:
-            template_engine.from_string(template)
-        assert str(exc_info.value) == snapshot("""\
+def test_extends_int(assert_mixed_error):
+    assert_mixed_error(
+        template="{% extends 1 %}",
+        django_exception=TypeError,
+        django_message=snapshot(
+            "join() argument must be str, bytes, or os.PathLike object, not 'int'"
+        ),
+        rusty_message=snapshot("""\
   × Template name must be a string or a variable
    ╭────
  1 │ {% extends 1 %}
    ·            ┬
    ·            ╰── here
    ╰────
-""")
-
-    else:
-        template = template_engine.from_string(template)
-        with pytest.raises(TypeError) as exc_info:
-            template.render({})
-        assert str(exc_info.value) == snapshot(
-            "join() argument must be str, bytes, or os.PathLike object, not 'int'"
-        )
+"""),
+    )
 
 
-def test_extends_float(template_engine):
-    template = "{% extends 1.2 %}"
-
-    if template_engine.name == "rusty":
-        with pytest.raises(TemplateSyntaxError) as exc_info:
-            template_engine.from_string(template)
-        assert str(exc_info.value) == snapshot("""\
+def test_extends_float(assert_mixed_error):
+    assert_mixed_error(
+        template="{% extends 1.2 %}",
+        django_exception=TypeError,
+        django_message=snapshot(
+            "join() argument must be str, bytes, or os.PathLike object, not 'float'"
+        ),
+        rusty_message=snapshot("""\
   × Template name must be a string or a variable
    ╭────
  1 │ {% extends 1.2 %}
    ·            ─┬─
    ·             ╰── here
    ╰────
-""")
-
-    else:
-        template = template_engine.from_string(template)
-        with pytest.raises(TypeError) as exc_info:
-            template.render({})
-        assert str(exc_info.value) == snapshot(
-            "join() argument must be str, bytes, or os.PathLike object, not 'float'"
-        )
+"""),
+    )
 
 
 def test_extends_missing_template_string(assert_render_error):
@@ -649,7 +637,7 @@ def test_extends_invalid_variable(assert_render_error):
     )
 
 
-def test_block_super_no_extends(template_engine):
+def test_block_super_no_extends(assert_mixed_error):
     template = "{% block foo %}{{ block.super }}{% endblock foo %}"
     django_message = snapshot(
         "'BlockNode' object has no attribute 'context'. Did you use {{ block.super }} in a base template?"
@@ -663,20 +651,12 @@ def test_block_super_no_extends(template_engine):
    ╰────
   help: Add an {% extends %} tag or remove {{ block.super }}.
 """)
-
-    if template_engine.name == "rusty":
-        with pytest.raises(TemplateSyntaxError) as exc_info:
-            template_engine.from_string(template)
-
-        assert str(exc_info.value) == rusty_message
-
-    else:
-        template = template_engine.from_string(template)
-
-        with pytest.raises(TemplateSyntaxError) as exc_info:
-            template.render({})
-
-        assert str(exc_info.value) == django_message
+    assert_mixed_error(
+        template=template,
+        django_exception=TemplateSyntaxError,
+        django_message=django_message,
+        rusty_message=rusty_message,
+    )
 
 
 def test_block_super_no_extends_no_block(assert_render):

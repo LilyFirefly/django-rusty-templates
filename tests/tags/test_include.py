@@ -761,8 +761,7 @@ def test_include_missing_template_variable_list(assert_render_error):
     )
 
 
-def test_include_numeric(template_engine):
-    template = "{% include 1 %}"
+def test_include_numeric(assert_mixed_error):
     django_message = snapshot("'int' object is not iterable")
     rusty_message = snapshot("""\
   × Included template name must be a string or iterable of strings.
@@ -772,20 +771,12 @@ def test_include_numeric(template_engine):
    ·            ╰── invalid template name
    ╰────
 """)
-
-    if template_engine.name == "rusty":
-        with pytest.raises(TemplateSyntaxError) as exc_info:
-            template_engine.from_string(template)
-
-        assert str(exc_info.value) == rusty_message
-
-    else:
-        template = template_engine.from_string(template)
-
-        with pytest.raises(TypeError) as exc_info:
-            template.render({})
-
-        assert str(exc_info.value) == django_message
+    assert_mixed_error(
+        template="{% include 1 %}",
+        django_exception=TypeError,
+        django_message=django_message,
+        rusty_message=rusty_message,
+    )
 
 
 def test_include_numeric_variable(assert_render_error):
@@ -914,8 +905,7 @@ def test_include_bool_filter_false(template_engine):
         assert str(exc_info.value) == rusty_message
 
 
-def test_include_translated(template_engine):
-    template = "{% include _('basic.txt') %}"
+def test_include_translated(assert_mixed_error):
     rusty_message = snapshot("""\
   × Included template name cannot be a translatable string.
    ╭────
@@ -924,20 +914,13 @@ def test_include_translated(template_engine):
    ·                   ╰── invalid template name
    ╰────
 """)
-
-    if template_engine.name == "rusty":
-        with pytest.raises(TemplateSyntaxError) as exc_info:
-            template_engine.from_string(template)
-
-        assert str(exc_info.value) == rusty_message
-
-    else:
-        template = template_engine.from_string(template)
-
+    assert_mixed_error(
+        template="{% include _('basic.txt') %}",
         # IsADirectoryError on Unix
         # PermissionError on Windows
-        with pytest.raises((IsADirectoryError, PermissionError)):
-            template.render({})
+        django_exception=(IsADirectoryError, PermissionError),
+        rusty_message=rusty_message,
+    )
 
 
 def test_include_translated_variable(template_engine):
