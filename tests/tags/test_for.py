@@ -2,9 +2,7 @@ from inline_snapshot import snapshot
 from textwrap import dedent
 
 import pytest
-from django.template import engines
 from django.template.base import VariableDoesNotExist
-from django.template.exceptions import TemplateSyntaxError
 
 
 class BrokenIterator:
@@ -48,27 +46,20 @@ def test_render_for_loop_translated_string(assert_render):
     assert_render(template=template, context={}, expected="y")
 
 
-def test_render_for_loop_numeric():
-    template = "{% for x in 1 %}{{ x }}{% endfor %}"
-    django_template = engines["django"].from_string(template)
-
-    with pytest.raises(TypeError) as exc_info:
-        django_template.render()
-
-    assert str(exc_info.value) == "'int' object is not iterable"
-
-    with pytest.raises(TemplateSyntaxError) as exc_info:
-        engines["rusty"].from_string(template)
-
-    expected = """\
+def test_render_for_loop_numeric(assert_mixed_error):
+    assert_mixed_error(
+        template="{% for x in 1 %}{{ x }}{% endfor %}",
+        django_exception=TypeError,
+        django_message=snapshot("'int' object is not iterable"),
+        rusty_message=snapshot("""\
   × 1 is not iterable
    ╭────
  1 │ {% for x in 1 %}{{ x }}{% endfor %}
    ·             ┬
    ·             ╰── here
    ╰────
-"""
-    assert str(exc_info.value) == expected
+"""),
+    )
 
 
 def test_render_for_loop_filter(assert_render):
