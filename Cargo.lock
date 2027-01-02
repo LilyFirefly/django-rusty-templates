@@ -159,9 +159,9 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "cached"
-version = "4.2.0"
+version = "4.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6b5a3d9bda2e132aec757c1f3c554af5c0941fda1ba485c33778803ac8b7b79"
+checksum = "e4f14188ef63b0b7949c3ee4a339d3f52e8e637bb006d93cb7d67d34700e390b"
 dependencies = [
  "ahash",
  "cached_proc_macro",
@@ -174,9 +174,9 @@ dependencies = [
 
 [[package]]
 name = "cached_proc_macro"
-version = "3.1.0"
+version = "3.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08c2eda2bb51134d5cf81185fa9a35da3a2c69bee2cfc81ed4eb0cae50f02406"
+checksum = "fedf4a2b7f351b57acb97d7633f8a7c031e2b8b87dd2616ab42c9469202925d4"
 dependencies = [
  "darling",
  "proc-macro-crate",
