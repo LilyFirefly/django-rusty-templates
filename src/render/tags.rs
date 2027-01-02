@@ -911,6 +911,9 @@ impl Render for Tag {
                 firstof.render(py, template, template_name, context, string_if_invalid)?
             }
             Self::TemplateTag(template_tag) => Cow::Borrowed(template_tag.output()),
+            Self::Translate(translate) => {
+                translate.render(py, template, template_name, context, string_if_invalid)?
+            }
         })
     }
 }

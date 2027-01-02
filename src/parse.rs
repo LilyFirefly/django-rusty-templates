@@ -830,6 +830,9 @@ pub enum Cycle {
 pub struct CycleId(usize);
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct Translate(pub TagElement);
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum Tag {
     Autoescape {
         enabled: AutoescapeEnabled,
@@ -855,6 +858,7 @@ pub enum Tag {
     FirstOf(FirstOf),
     TemplateTag(TemplateTag),
     Cycle(Cycle),
+    Translate(Translate),
 }
 
 impl GetBlocks for Tag {
@@ -875,7 +879,8 @@ impl GetBlocks for Tag {
             | Self::Cycle(_)
             | Self::Now(_)
             | Self::FirstOf(_)
-            | Self::TemplateTag(_) => Box::new(std::iter::empty()),
+            | Self::TemplateTag(_)
+            | Self::Translate(_) => Box::new(std::iter::empty()),
             Self::If { truthy, falsey, .. } => {
                 let truthy_blocks = truthy.get_blocks();
                 match falsey {
@@ -1267,6 +1272,8 @@ pub enum ParseError {
     TooManyPositionalArguments {
         #[label("here")]
         at: SourceSpan,
+        #[help]
+        help: Option<&'static str>,
     },
     #[error("Unexpected keyword argument")]
     UnexpectedKeywordArgument {
@@ -1436,6 +1443,7 @@ enum TagContext<'py> {
         context: SimpleTagContext<'py>,
     },
     EndSimpleBlock,
+    I18n,
 }
 
 type CustomTagArgs = Vec<TagElement>;
@@ -1991,6 +1999,10 @@ impl<'t, 'py> Parser<'t, 'py> {
                     at,
                     parts: None,
                 }),
+                Some(TagContext::I18n) => match tag_name {
+                    "translate" => Either::Left(self.parse_translate(at, tag.parts)?),
+                    _ => todo!("{tag_name}"),
+                },
                 None if is_unimplemented_builtin_tag(tag_name) => todo!("{tag_name}"),
                 None => {
                     return Err(ParseError::InvalidBlockTag {
@@ -2030,6 +2042,7 @@ impl<'t, 'py> Parser<'t, 'py> {
                     if !context.varargs && index == params_count {
                         return Err(ParseError::TooManyPositionalArguments {
                             at: token.at.into(),
+                            help: None,
                         });
                     }
                     let element = token.parse(self)?;
@@ -2140,6 +2153,16 @@ impl<'t, 'py> Parser<'t, 'py> {
         if let (Some(last), Some(prev)) = (rev.next(), rev.next())
             && self.template.content(prev.at) == "from"
         {
+            if self.template.content(last.at) == "i18n" {
+                for token in rev {
+                    let tag = self.template.content(token.at);
+                    match tag {
+                        "translate" => self.external_tags.insert(tag.to_string(), TagContext::I18n),
+                        _ => todo!(),
+                    };
+                }
+                return Ok(Node::Tag(Tag::Load));
+            }
             let library = last.load_library(self.py, &self.engine.libraries, self.template)?;
             let filters = self.get_filters(library)?;
             let tags = self.get_tags(library)?;
@@ -2393,6 +2416,7 @@ impl<'t, 'py> Parser<'t, 'py> {
         if let Some(token) = lexer.next().transpose().map_err(ParseError::from)? {
             return Err(ParseError::TooManyPositionalArguments {
                 at: token.at.into(),
+                help: None,
             }
             .into());
         }
@@ -2647,6 +2671,26 @@ impl<'t, 'py> Parser<'t, 'py> {
             body: nodes,
             empty,
         })))
+    }
+
+    fn parse_translate(&self, at: At, parts: TagParts) -> Result<Node, ParseError> {
+        let mut lexer = TagElementLexer::new(self.template, parts);
+        let Some(token) = lexer.next().transpose().map_err(ParseError::from)? else {
+            return Err(ParseError::MissingArgument { at: at.into() });
+        };
+
+        if let Some(token) = lexer.next().transpose().map_err(ParseError::from)? {
+            return Err(ParseError::TooManyPositionalArguments {
+                at: token.at.into(),
+                help: Some("Valid options are 'noop', 'context \"xxx\"' and 'as VAR'"),
+            });
+        }
+
+        let element = match token.parse(self)? {
+            TagElement::Text(text) => TagElement::TranslatedText(text),
+            element => element,
+        };
+        Ok(Node::Tag(Tag::Translate(Translate(element))))
     }
 }
 
